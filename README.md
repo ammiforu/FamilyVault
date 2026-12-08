@@ -51,7 +51,7 @@ An all-in-one, **local-first Family Life & Wealth Operating System** for **Andro
 
 ## 🔒 Privacy, Security & Architecture
 
-- **100% Local-First & Genuine Data**: Starts with a clean, empty vault (no pre-loaded sample/mock data). All family records and optional API keys are encrypted locally on your device using a key derived from your Master PIN (`SHA-256` + stream cipher).
+- **100% Local-First & Genuine Data**: Starts with a clean, empty vault (no pre-loaded sample/mock data). All family records and optional API keys are encrypted locally with **AES-256-GCM**. A random vault key is protected by your passphrase through **Argon2id** (19 MiB, 2 passes), and repeated wrong passphrases trigger an escalating lockout (30 s doubling up to 1 hour after 5 misses). Vaults from older versions that used a 4–6 digit PIN are upgraded on first unlock.
 - **Responsive Light & Dark UI**: Adaptive sidebar navigation & 2-column dashboard on desktop/web browsers (`>= 840px`), and bottom navigation on mobile, in both **Matte Obsidian Dark** and **Warm Ivory Light** themes.
 - **Zero Hardcoded Secrets**: Core external integrations use public, keyless APIs (with optional user-supplied keys in Settings for live valuations):
   - *Address Geocoding*: ArcGIS World Geocoder / Komoot Photon / OpenStreetMap Nominatim
@@ -59,7 +59,7 @@ An all-in-one, **local-first Family Life & Wealth Operating System** for **Andro
   - *VIN & Vehicle Models*: US Gov NHTSA vPIC API (`vpic.nhtsa.dot.gov`)
   - *Live Currency FX*: Open Exchange Rates (`open.er-api.com`)
   - *Live Home & Vehicle Valuations (Optional)*: RentCast AVM (`api.rentcast.io`) & MarketCheck (`api.marketcheck.com`) using your own locally-encrypted API keys
-- **Your Own Cloud Backup**: Export/restore encrypted backup bundles to your personal Google Drive, iCloud, or local storage anytime.
+- **Your Own Cloud Backup**: Export an AES-256-GCM encrypted `.fvbackup` file (all records plus attached document and receipt photos), protected by a backup password, and keep it in your Google Drive, iCloud, or local storage. Restore it on any device with just that password.
 
 ---
 

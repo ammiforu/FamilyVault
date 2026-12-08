@@ -6,19 +6,19 @@ import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final isConfigured = await StorageService.instance.isVaultConfigured();
+  final securityState = await StorageService.instance.securityState();
   final prefs = await SharedPreferences.getInstance();
   final isDark = prefs.getBool('theme_is_dark') ?? true;
 
-  runApp(FamilyVaultApp(isConfigured: isConfigured, initialIsDark: isDark));
+  runApp(FamilyVaultApp(securityState: securityState, initialIsDark: isDark));
 }
 
 class FamilyVaultApp extends StatefulWidget {
-  final bool isConfigured;
+  final VaultSecurityState securityState;
   final bool initialIsDark;
   const FamilyVaultApp({
     super.key,
-    required this.isConfigured,
+    required this.securityState,
     this.initialIsDark = true,
   });
 
@@ -47,7 +47,7 @@ class _FamilyVaultAppState extends State<FamilyVaultApp> {
       theme: AppTheme.lightTheme(),
       darkTheme: AppTheme.darkTheme(),
       home: LockScreen(
-        isConfigured: widget.isConfigured,
+        initialState: widget.securityState,
         onThemeToggle: _toggleTheme,
         isDarkMode: _themeMode == ThemeMode.dark,
       ),
