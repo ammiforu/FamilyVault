@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 import '../models/vault_item.dart';
 import '../services/storage_service.dart';
+import '../sharing/shareables.dart';
+import 'family_sharing_screen.dart';
 
 class ItemDetailScreen extends StatefulWidget {
   final VaultItem? item;
@@ -150,6 +152,12 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
             color: _isFavorite ? Colors.amber : null,
             onPressed: () => setState(() => _isFavorite = !_isFavorite),
           ),
+          if (!isNew)
+            IconButton(
+              tooltip: 'Share with family',
+              icon: const Icon(Icons.share_outlined),
+              onPressed: () => showShareSheet(context, Shareables.fromVaultItem(widget.item!)),
+            ),
           if (!isNew)
             IconButton(
               icon: const Icon(Icons.delete_outline_rounded),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../models/vault_item.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
+import 'family_sharing_screen.dart';
 import 'lock_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -245,6 +246,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Column(
               children: [
+                ListTile(
+                  leading: const Icon(Icons.family_restroom_rounded),
+                  title: const Text('Family Sharing'),
+                  subtitle: const Text('Invite family and share chosen records, end-to-end encrypted'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const FamilySharingScreen())),
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.pin_outlined),
                   title: const Text('Change Master PIN'),
