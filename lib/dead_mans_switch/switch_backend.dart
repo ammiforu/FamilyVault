@@ -25,23 +25,37 @@ class SealedPackage {
   final String contactId;
   final String recipientEmail;
 
-  /// AES-GCM ciphertext of [ReleasePackage.toJson].
-  final List<int> ciphertext;
+  /// The recipient's account id, when known.
+  final String? recipientUserId;
 
-  /// Content key wrapped for the recipient (or null if the recipient has no
-  /// key yet and the server must wait for them to accept an invite).
-  final List<int>? wrappedKey;
+  /// base64 AES-GCM ciphertext of [ReleasePackage.toJson].
+  final String ciphertext;
+
+  /// base64 content key sealed to the recipient's public key.
+  final String wrappedKey;
 
   const SealedPackage({
     required this.contactId,
     required this.recipientEmail,
     required this.ciphertext,
-    this.wrappedKey,
+    required this.wrappedKey,
+    this.recipientUserId,
   });
+}
+
+/// Thrown by a sealer when a recipient has no public key it can reach yet
+/// (no FamilyVault account, or not in the owner's family).
+class RecipientNotReachable implements Exception {
+  final String contactName;
+  const RecipientNotReachable(this.contactName);
+  @override
+  String toString() => '$contactName has no FamilyVault account in your family yet';
 }
 
 abstract class ReleaseSealer {
   bool get isAvailable;
+
+  /// Throws [RecipientNotReachable] when the recipient can't be sealed for.
   Future<SealedPackage> seal(ReleasePackage package);
 }
 

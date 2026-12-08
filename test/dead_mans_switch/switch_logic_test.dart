@@ -53,7 +53,7 @@ class FakeSealer implements ReleaseSealer {
   @override
   Future<SealedPackage> seal(ReleasePackage p) async {
     sealed.add(p);
-    return SealedPackage(contactId: p.contact.id, recipientEmail: p.contact.email, ciphertext: [1, 2, 3]);
+    return SealedPackage(contactId: p.contact.id, recipientEmail: p.contact.email, ciphertext: 'AQID', wrappedKey: 'BAUG');
   }
 }
 

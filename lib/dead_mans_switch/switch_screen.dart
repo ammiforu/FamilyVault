@@ -86,6 +86,28 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           if (_c.isLocalOnly) _localOnlyBanner(theme),
+          if (!_c.isLocalOnly && _c.unreachableContacts.isNotEmpty)
+            Card(
+              color: theme.colorScheme.errorContainer,
+              margin: const EdgeInsets.only(bottom: 16),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(
+                  "Can't prepare a release for ${_c.unreachableContacts.join(', ')} yet. "
+                  'Invite them to your family in Family Sharing; their release is '
+                  'set up at your next check-in after they join.',
+                ),
+              ),
+            ),
+          if (_c.lastEscrowError != null)
+            Card(
+              color: theme.colorScheme.errorContainer,
+              margin: const EdgeInsets.only(bottom: 16),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text('Could not update the server: ${_c.lastEscrowError}'),
+              ),
+            ),
           _statusCard(theme, status),
           const SizedBox(height: 20),
           _sectionTitle(theme, 'Trusted people'),
@@ -124,8 +146,8 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
           padding: EdgeInsets.all(14),
           child: Text(
             'Not live yet. Your setup is saved and check-ins are tracked on this '
-            'device, but nothing can be sent to anyone until FamilyVault accounts '
-            'and encrypted sharing are switched on.',
+            'device, but nothing can be released until you sign in to Family '
+            'Sharing. Trusted people also need a FamilyVault account in your family.',
           ),
         ),
       );

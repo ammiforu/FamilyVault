@@ -188,17 +188,27 @@ class SwitchController extends ChangeNotifier {
       builder.build(
           config: _config, records: records, ownerName: ownerName, now: _clock());
 
+  /// Names of trusted people the last escrow couldn't seal for.
+  List<String> unreachableContacts = const [];
+
   /// Seals every recipient's package and escrows it on the server.
   /// No-op while local-only.
   Future<bool> escrow(List<ReleasableRecord> records, String ownerName) async {
     if (isLocalOnly) return false;
     try {
       final sealed = <SealedPackage>[];
+      final unreachable = <String>[];
       for (final pkg in preview(records, ownerName)) {
-        sealed.add(await sealer.seal(pkg));
+        try {
+          sealed.add(await sealer.seal(pkg));
+        } on RecipientNotReachable catch (e) {
+          unreachable.add(e.contactName);
+        }
       }
       await backend.escrowPackages(sealed);
+      unreachableContacts = unreachable;
       lastEscrowError = null;
+      notifyListeners();
       return true;
     } catch (e) {
       lastEscrowError = e.toString();

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../dead_mans_switch/switch_controller.dart';
+import '../dead_mans_switch/supabase_switch.dart';
 import '../dead_mans_switch/switch_screen.dart';
 import '../dead_mans_switch/vault_records_adapter.dart';
 import '../theme/app_theme.dart';
@@ -44,8 +45,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     super.initState();
     // Unlocking the vault counts as a dead man's switch check-in.
     final vault = VaultRecordsAdapter();
-    SwitchController.instance
-        .onVaultUnlocked(records: vault.records(), ownerName: vault.ownerName);
+    connectSwitchToServer().whenComplete(() => SwitchController.instance
+        .onVaultUnlocked(records: vault.records(), ownerName: vault.ownerName));
   }
 
   void _navigateToTab(int index) {

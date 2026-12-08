@@ -5,13 +5,12 @@
 --        -f supabase/tests/dead_mans_switch_test.sql
 \set QUIET on
 \pset tuples_only on
-\o /dev/null
 set client_min_messages = warning;
 
 insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-00000000000a', 'owner@example.com'),
-  ('00000000-0000-0000-0000-00000000000b', 'asha@example.com'),
-  ('00000000-0000-0000-0000-00000000000c', 'stranger@example.com');
+  ('dddddddd-0000-0000-0000-00000000000a', 'dms-owner@example.com'),
+  ('dddddddd-0000-0000-0000-00000000000b', 'dms-asha@example.com'),
+  ('dddddddd-0000-0000-0000-00000000000c', 'dms-stranger@example.com');
 
 create or replace function pg_temp.act_as(uid uuid, email text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'email', email)::text, false);
@@ -24,12 +23,12 @@ end $$;
 set client_min_messages = notice;
 
 -- Owner sets up the switch and escrows a package for Asha.
-select pg_temp.act_as('00000000-0000-0000-0000-00000000000a', 'owner@example.com');
+select pg_temp.act_as('dddddddd-0000-0000-0000-00000000000a', 'dms-owner@example.com');
 set role authenticated;
-insert into public.dms_policies (owner_id, enabled) values ('00000000-0000-0000-0000-00000000000a', true);
+insert into public.dms_policies (owner_id, enabled) values ('dddddddd-0000-0000-0000-00000000000a', true);
 select public.dms_check_in();
-insert into public.dms_escrow (owner_id, contact_id, recipient_email, ciphertext)
-values ('00000000-0000-0000-0000-00000000000a', 'c1', 'Asha@Example.com', '\x010203');
+insert into public.dms_escrow (owner_id, contact_id, recipient_email, ciphertext, wrapped_key)
+values ('dddddddd-0000-0000-0000-00000000000a', 'c1', 'DMS-Asha@Example.com', 'AQID', 'BAUG');
 
 -- Owner can't fake a release or skip check-in rules.
 do $$ begin
@@ -46,7 +45,7 @@ do $$ begin
 exception when check_violation then raise notice 'ok - interval below 1 day rejected'; end $$;
 
 -- Recipient sees nothing before release.
-select pg_temp.act_as('00000000-0000-0000-0000-00000000000b', 'asha@example.com');
+select pg_temp.act_as('dddddddd-0000-0000-0000-00000000000b', 'dms-asha@example.com');
 select pg_temp.check((select count(*) from public.dms_escrow) = 0, 'recipient sees nothing before release');
 reset role;
 
@@ -77,13 +76,13 @@ select pg_temp.check(public.dms_evaluate('2026-02-08 09:00Z') = 0, 'release happ
 
 -- After release: Asha (email match, case-insensitive) can read; a stranger can't.
 set role authenticated;
-select pg_temp.act_as('00000000-0000-0000-0000-00000000000b', 'asha@example.com');
+select pg_temp.act_as('dddddddd-0000-0000-0000-00000000000b', 'dms-asha@example.com');
 select pg_temp.check((select count(*) from public.dms_escrow) = 1, 'recipient can read after release');
-select pg_temp.act_as('00000000-0000-0000-0000-00000000000c', 'stranger@example.com');
+select pg_temp.act_as('dddddddd-0000-0000-0000-00000000000c', 'dms-stranger@example.com');
 select pg_temp.check((select count(*) from public.dms_escrow) = 0, 'stranger sees nothing');
 
 -- Owner can't check in to undo a release, or delete released packages.
-select pg_temp.act_as('00000000-0000-0000-0000-00000000000a', 'owner@example.com');
+select pg_temp.act_as('dddddddd-0000-0000-0000-00000000000a', 'dms-owner@example.com');
 do $$ begin
   perform public.dms_check_in();
   raise exception 'FAIL: check-in after release';
@@ -96,14 +95,14 @@ reset role;
 select pg_temp.check((select count(*) from public.dms_escrow) = 1, 'released package not deletable by owner');
 
 -- A check-in during grace resets the cycle.
-insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000d', 'o2@example.com');
-insert into public.dms_policies (owner_id, enabled, last_check_in) values ('00000000-0000-0000-0000-00000000000d', true, now() - interval '33 days');
+insert into auth.users (id, email) values ('dddddddd-0000-0000-0000-00000000000d', 'dms-o2@example.com');
+insert into public.dms_policies (owner_id, enabled, last_check_in) values ('dddddddd-0000-0000-0000-00000000000d', true, now() - interval '33 days');
 set role authenticated;
-select pg_temp.act_as('00000000-0000-0000-0000-00000000000d', 'o2@example.com');
+select pg_temp.act_as('dddddddd-0000-0000-0000-00000000000d', 'dms-o2@example.com');
 select public.dms_check_in();
 reset role;
 select pg_temp.check(public.dms_evaluate() = 0, 'check-in during grace prevents release');
-select pg_temp.check((select last_check_in > now() - interval '1 minute' from public.dms_policies where owner_id = '00000000-0000-0000-0000-00000000000d'), 'check-in moved the timer');
+select pg_temp.check((select last_check_in > now() - interval '1 minute' from public.dms_policies where owner_id = 'dddddddd-0000-0000-0000-00000000000d'), 'check-in moved the timer');
 
 \o
 \echo ALL DEAD MANS SWITCH SQL TESTS PASSED

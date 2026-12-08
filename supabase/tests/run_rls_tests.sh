@@ -11,3 +11,6 @@ psql=(psql -h "$dir" -p 54329 -U postgres -v ON_ERROR_STOP=1 -q -t -A -o /dev/nu
 "${psql[@]}" -f "$here/auth_stub.sql"
 "${psql[@]}" -f "$here/../migrations/"*_family_sharing.sql
 "${psql[@]}" -f "$here/rls_test.sql"
+echo "--- dead man's switch"
+"${psql[@]}" -f "$here/../migrations/"*_dead_mans_switch.sql
+"${psql[@]}" -f "$here/dead_mans_switch_test.sql"

@@ -35,10 +35,10 @@ create table if not exists public.dms_escrow (
   contact_id         text        not null,
   recipient_email    text        not null,
   recipient_user_id  uuid        references auth.users (id) on delete set null,
-  ciphertext         bytea       not null,
-  -- Content key wrapped for the recipient's public key. Null until the
-  -- recipient has an account and key; the app re-escrows when it can wrap.
-  wrapped_key        bytea,
+  -- base64, same formats as shared_records / record_keys in the sharing
+  -- migration: SharingCrypto.encryptRecord and SharingCrypto.sealKeyFor.
+  ciphertext         text        not null,
+  wrapped_key        text        not null,
   released           boolean     not null default false,
   released_at        timestamptz,
   created_at         timestamptz not null default now(),

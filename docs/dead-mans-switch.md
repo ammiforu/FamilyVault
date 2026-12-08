@@ -27,7 +27,8 @@ last check-in ── due (+interval) ──── release (+grace) ──▶ rel
 | App state and persistence | `lib/dead_mans_switch/switch_controller.dart` |
 | Screens | `lib/dead_mans_switch/switch_screen.dart` |
 | Server job + tables (Supabase/Postgres) | `supabase/migrations/20261208010000_dead_mans_switch.sql` |
-| Tests | `test/dead_mans_switch/`, `supabase/tests/dead_mans_switch_test.sql` |
+| Server + crypto wiring | `lib/dead_mans_switch/supabase_switch.dart` |
+| Tests | `test/dead_mans_switch/`, `supabase/tests/dead_mans_switch_test.sql` (run via `supabase/tests/run_rls_tests.sh`) |
 
 Entry points: **More → Dead Man's Switch**, and **Settings → Security → Dead Man's Switch**.
 
@@ -42,13 +43,20 @@ released. The recipient then signs in and opens theirs. The server only ever
 holds ciphertext. Row-level security stops the owner from faking a release and
 stops anyone but the named recipient from reading a released package.
 
-## Not live yet
+## Going live
 
-Until FamilyVault accounts (Supabase) and real encryption (AES-GCM) are merged,
-the app uses `LocalOnlyBackend` and `UnavailableSealer`: setup, check-ins and
-in-app reminders work on the device, but nothing is sent, and the screen says so.
-To go live, set `SwitchController.instance.backend` and `.sealer` to
-implementations backed by the sharing service and `VaultCrypto`.
+`lib/dead_mans_switch/supabase_switch.dart` connects the switch to the
+FamilyVault server and the sharing crypto when the build has Supabase settings
+(`config/supabase.local.json`). The switch becomes live once the owner signs in
+to Family Sharing. Each trusted person needs a FamilyVault account in the
+owner's family so their public key can be found. The screen names anyone who
+can't be reached yet, and they're picked up at the next check-in after they join.
+Each package is encrypted with `SharingCrypto.encryptRecord`, bound to
+`dms-release:<contactId>`, and its key is sealed with `SharingCrypto.sealKeyFor`.
+
+Before the server job runs, apply the migration and schedule `dms_evaluate()`
+with pg_cron (see the end of the migration). Without a build that has Supabase
+settings, the app stays local-only and says so.
 
 ## Guesses to confirm
 
@@ -62,6 +70,6 @@ implementations backed by the sharing service and `VaultCrypto`.
 
 - Email/push worker that drains `dms_reminder_outbox` and `dms_release_notices` (e.g. a Supabase Edge Function).
 - Local phone notifications for reminders when offline (`flutter_local_notifications`).
-- Recipient-side "Open what was left for you" screen.
+- Recipient-side "Open what was left for you" screen (decrypt with `openSealedKey` + `decryptRecord`).
 - Optional verifier step and SMS reminders.
 - Attachments: records reference file paths today, so files themselves aren't in a release yet.
