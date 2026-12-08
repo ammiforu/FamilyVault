@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../dead_mans_switch/switch_screen.dart';
 import 'package:flutter/services.dart';
 import '../models/vault_item.dart';
 import '../services/storage_service.dart';
@@ -273,6 +274,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   subtitle: const Text('Re-protects your vault key; data stays as is'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: _changePassphraseDialog,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.timer_outlined),
+                  title: const Text("Dead Man's Switch"),
+                  subtitle: const Text('Check-ins, trusted people and what they receive'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const DeadMansSwitchScreen()),
+                  ),
                 ),
                 const Divider(height: 1),
                 ListTile(

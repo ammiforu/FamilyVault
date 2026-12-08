@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import '../dead_mans_switch/switch_controller.dart';
+import '../dead_mans_switch/supabase_switch.dart';
+import '../dead_mans_switch/switch_screen.dart';
+import '../dead_mans_switch/vault_records_adapter.dart';
 import '../theme/app_theme.dart';
 import '../widgets/quick_add_menu.dart';
 import 'backup_screen.dart';
@@ -35,6 +39,15 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Unlocking the vault counts as a dead man's switch check-in.
+    final vault = VaultRecordsAdapter();
+    connectSwitchToServer().whenComplete(() => SwitchController.instance
+        .onVaultUnlocked(records: vault.records(), ownerName: vault.ownerName));
+  }
 
   void _navigateToTab(int index) {
     setState(() => _currentIndex = index);
@@ -246,6 +259,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             icon: Icons.medical_services_rounded,
             color: const Color(0xFFDC2626),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EmergencyScreen())),
+          ),
+          _HubItem(
+            title: "Dead Man's Switch",
+            subtitle: 'Release records to trusted people if you stop checking in',
+            icon: Icons.timer_outlined,
+            color: const Color(0xFF7C3AED),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DeadMansSwitchScreen())),
           ),
           _HubItem(
             title: 'Unified Expiry Timeline',
