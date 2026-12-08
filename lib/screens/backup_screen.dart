@@ -1,6 +1,8 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/storage_service.dart';
+import '../services/vault_crypto.dart' show EncryptedBackupFile;
 
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
@@ -10,17 +12,143 @@ class BackupScreen extends StatefulWidget {
 }
 
 class _BackupScreenState extends State<BackupScreen> {
-  void _exportCloudJson() {
-    final jsonStr = StorageService.instance.exportCloudBackupJson();
-    Clipboard.setData(ClipboardData(text: jsonStr));
+  bool _working = false;
+
+  void _snack(String text, {bool ok = true}) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Encrypted Cloud Backup bundle copied! You can save it to Google Drive, iCloud, or Notes.'),
-        backgroundColor: Colors.green,
-        duration: Duration(seconds: 4),
+      SnackBar(
+        content: Text(text),
+        backgroundColor: ok ? Colors.green : Colors.red,
+        duration: const Duration(seconds: 5),
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  /// Asks for a backup password. With [confirm], asks twice and applies the
+  /// passphrase rules (used when creating a backup).
+  Future<String?> _askBackupPassword({required bool confirm}) {
+    final pwCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    String error = '';
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(confirm ? 'Protect this backup' : 'Backup password'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                confirm
+                    ? 'The backup file is encrypted with this password. You (or your family) will need it to restore. It can be the same as your vault passphrase.'
+                    : 'Enter the password that was used when this backup was created.',
+                style: const TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: pwCtrl,
+                obscureText: true,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'Backup password', border: OutlineInputBorder()),
+              ),
+              if (confirm) ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: confirmCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'Confirm password', border: OutlineInputBorder()),
+                ),
+              ],
+              if (error.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(error, style: TextStyle(color: Theme.of(ctx).colorScheme.error, fontSize: 13)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                if (confirm) {
+                  final problem = PassphrasePolicy.validate(pwCtrl.text) ??
+                      (pwCtrl.text != confirmCtrl.text ? 'Passwords do not match.' : null);
+                  if (problem != null) {
+                    setDialogState(() => error = problem);
+                    return;
+                  }
+                } else if (pwCtrl.text.isEmpty) {
+                  return;
+                }
+                Navigator.of(ctx).pop(pwCtrl.text);
+              },
+              child: Text(confirm ? 'Create backup' : 'Restore'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _exportEncryptedBackup() async {
+    final password = await _askBackupPassword(confirm: true);
+    if (password == null) return;
+    setState(() => _working = true);
+    try {
+      final export = await StorageService.instance.exportEncryptedBackup(password);
+      final saved = await FilePicker.saveFile(
+        dialogTitle: 'Save encrypted backup',
+        fileName: export.fileName,
+        bytes: export.bytes,
+      );
+      if (saved == null) return; // user cancelled the save dialog
+      final missing = export.photosMissing > 0
+          ? ' ${export.photosMissing} photo(s) could not be found on this device and were skipped.'
+          : '';
+      _snack('Encrypted backup saved with ${export.photosIncluded} photo(s).$missing');
+    } catch (e) {
+      _snack('Could not create backup: $e', ok: false);
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _restoreEncryptedBackup() async {
+    final files = await FilePicker.pickFiles(dialogTitle: 'Choose a FamilyVault backup');
+    if (files.isEmpty) return;
+    final bytes = await files.first.readAsBytes();
+    if (!EncryptedBackupFile.looksLikeBackup(bytes)) {
+      _snack('That file is not an encrypted FamilyVault backup (.fvbackup).', ok: false);
+      return;
+    }
+    if (!mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Replace this vault?'),
+        content: const Text('Restoring replaces everything currently in this vault with the contents of the backup.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Continue')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final password = await _askBackupPassword(confirm: false);
+    if (password == null) return;
+    setState(() => _working = true);
+    try {
+      final r = await StorageService.instance.restoreEncryptedBackup(bytes, password);
+      _snack('Vault restored, including ${r.photosRestored} photo(s).');
+    } on VaultCryptoException catch (e) {
+      _snack(e.message, ok: false);
+    } catch (e) {
+      _snack('Could not restore backup: $e', ok: false);
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
   }
 
   void _restoreCloudJsonDialog() {
@@ -28,13 +156,13 @@ class _BackupScreenState extends State<BackupScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Restore Cloud Backup'),
+        title: const Text('Restore old unencrypted backup'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Paste your backup JSON or encrypted bundle from Google Drive / iCloud below:',
+              'Older versions of FamilyVault copied an unencrypted JSON backup to the clipboard. Paste it below to restore it. New backups are encrypted files instead.',
               style: TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 12),
@@ -200,18 +328,28 @@ class _BackupScreenState extends State<BackupScreen> {
               children: [
                 ListTile(
                   leading: const Icon(Icons.cloud_upload_outlined, color: Colors.blue),
-                  title: const Text('Export Cloud Backup Bundle'),
-                  subtitle: const Text('Generates full encrypted backup for GDrive/iCloud'),
-                  trailing: const Icon(Icons.copy_rounded),
-                  onTap: _exportCloudJson,
+                  title: const Text('Export Encrypted Backup File'),
+                  subtitle: const Text('AES-256 encrypted .fvbackup with all data and document photos'),
+                  trailing: _working
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.save_alt_rounded),
+                  onTap: _working ? null : _exportEncryptedBackup,
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.cloud_download_outlined, color: Colors.teal),
-                  title: const Text('Restore Cloud Backup Bundle'),
-                  subtitle: const Text('Restore family assets from GDrive/iCloud backup'),
+                  title: const Text('Restore Encrypted Backup File'),
+                  subtitle: const Text('Pick a .fvbackup file from Drive, iCloud or this device'),
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: _restoreCloudJsonDialog,
+                  onTap: _working ? null : _restoreEncryptedBackup,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.history_rounded),
+                  title: const Text('Restore old unencrypted backup'),
+                  subtitle: const Text('Paste JSON from an older app version'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: _working ? null : _restoreCloudJsonDialog,
                 ),
               ],
             ),

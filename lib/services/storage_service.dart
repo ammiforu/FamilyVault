@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:typed_data';
+import 'package:cross_file/cross_file.dart';
+import 'package:cryptography/cryptography.dart' show SecretKey;
+import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -15,12 +18,22 @@ import '../models/vehicle.dart';
 import '../models/warranty_receipt.dart';
 import '../models/wealth_account.dart';
 import 'encryption_service.dart';
+import 'vault_crypto.dart';
+
+export 'vault_crypto.dart' show VaultCryptoException, PassphrasePolicy;
 
 class StorageService {
   static const String _keyPinHash = 'master_pin_hash';
   static const String _keyHasSetup = 'vault_is_setup';
-  static const String _keyWebBundle = 'family_vault_web_bundle_v2';
-  static const String _vaultFileName = 'family_vault_bundle_v2.enc';
+  static const String _keyKeyring = 'vault_keyring_v3';
+  static const String _keyFailedAttempts = 'unlock_failed_attempts';
+  static const String _keyLockedUntil = 'unlock_locked_until_ms';
+  static const String _keyWebBundle = 'family_vault_web_bundle_v3';
+  static const String _vaultFileName = 'family_vault_bundle_v3.enc';
+  static const String _vaultContext = 'FamilyVault/vault/v3';
+  // Old PIN + XOR format, read only once to migrate.
+  static const String _keyLegacyWebBundle = 'family_vault_web_bundle_v2';
+  static const String _legacyVaultFileName = 'family_vault_bundle_v2.enc';
 
   static final StorageService instance = StorageService._internal();
   StorageService._internal();
@@ -41,7 +54,9 @@ class StorageService {
   String _marketcheckApiKey = '';
   String _defaultZipCode = '';
 
-  String _currentSessionPin = '';
+  SecretKey? _dataKey;
+  bool _legacyMigrationPending = false;
+  Future<void> _saveQueue = Future.value();
 
   List<VaultItem> get items => List.unmodifiable(_items);
   List<WealthAccount> get wealthAccounts => List.unmodifiable(_wealthAccounts);
@@ -285,44 +300,166 @@ class StorageService {
     saveVaultBundle();
   }
 
-  void setSessionPin(String pin) {
-    _currentSessionPin = pin;
-  }
+  // ---------------------------------------------------------------------------
+  // SECURITY: passphrase, keyring, unlock throttling, legacy PIN migration
+  // ---------------------------------------------------------------------------
 
-  void clearSession() {
-    _currentSessionPin = '';
-  }
-
-  Future<bool> isVaultConfigured() async {
+  /// Which unlock screen to show.
+  Future<VaultSecurityState> securityState() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_keyHasSetup) ?? false;
+    if ((prefs.getString(_keyKeyring) ?? '').isNotEmpty) return VaultSecurityState.passphrase;
+    if ((prefs.getString(_keyPinHash) ?? '').isNotEmpty) return VaultSecurityState.legacyPin;
+    return VaultSecurityState.notSetUp;
   }
 
-  Future<void> setupMasterPin(String newPin) async {
-    final prefs = await SharedPreferences.getInstance();
-    final hash = EncryptionService.hashPin(newPin);
-    await prefs.setString(_keyPinHash, hash);
-    await prefs.setBool(_keyHasSetup, true);
-    _currentSessionPin = newPin;
+  Future<bool> isVaultConfigured() async =>
+      (await securityState()) != VaultSecurityState.notSetUp;
 
-    if (_members.isEmpty) {
-      await _initEmptyVault();
-    } else {
-      // Re-encrypt existing vault bundle with the new PIN
-      await saveVaultBundle();
+  bool get isUnlocked => _dataKey != null;
+
+  /// When the next unlock attempt is allowed, or null if allowed now.
+  Future<DateTime?> unlockBlockedUntil() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ms = prefs.getInt(_keyLockedUntil) ?? 0;
+    final until = DateTime.fromMillisecondsSinceEpoch(ms);
+    return until.isAfter(DateTime.now()) ? until : null;
+  }
+
+  /// Wraps a passphrase/PIN check with brute-force throttling.
+  /// The failure counter is bumped *before* the check, so killing the app
+  /// mid-attempt does not give a free guess.
+  Future<UnlockResult> _throttled(Future<bool> Function() attempt) async {
+    final blocked = await unlockBlockedUntil();
+    if (blocked != null) return UnlockResult.lockedOut(blocked);
+
+    final prefs = await SharedPreferences.getInstance();
+    final failures = (prefs.getInt(_keyFailedAttempts) ?? 0) + 1;
+    await prefs.setInt(_keyFailedAttempts, failures);
+
+    if (await attempt()) {
+      await prefs.remove(_keyFailedAttempts);
+      await prefs.remove(_keyLockedUntil);
+      return const UnlockResult.success();
     }
+
+    final delay = UnlockThrottle.delayAfter(failures);
+    if (delay > Duration.zero) {
+      final until = DateTime.now().add(delay);
+      await prefs.setInt(_keyLockedUntil, until.millisecondsSinceEpoch);
+      return UnlockResult.wrong(attemptsUsed: failures, lockedUntil: until);
+    }
+    return UnlockResult.wrong(attemptsUsed: failures);
   }
 
-  Future<bool> verifyMasterPin(String enteredPin) async {
+  /// First-time setup: creates a random data key protected by [passphrase].
+  Future<void> createVault(String passphrase) async {
+    final (ring, dek) = await Keyring.create(passphrase);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyKeyring, ring.toJsonString());
+    await prefs.setBool(_keyHasSetup, true);
+    _dataKey = dek;
+    await _initEmptyVault();
+  }
+
+  /// Unlocks and loads the vault.
+  Future<UnlockResult> unlock(String passphrase) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keyKeyring) ?? '';
+    if (raw.isEmpty) return const UnlockResult.wrong(attemptsUsed: 0);
+    final ring = Keyring.fromJsonString(raw);
+
+    final result = await _throttled(() async {
+      try {
+        _dataKey = await ring.unlock(passphrase);
+        return true;
+      } on VaultCryptoException {
+        return false;
+      }
+    });
+    if (result.ok) await loadVaultBundle();
+    return result;
+  }
+
+  /// Step 1 of upgrading an old PIN-protected vault: check the old PIN and
+  /// read the old (weakly protected) data into memory.
+  Future<UnlockResult> unlockLegacyPin(String pin) async {
     final prefs = await SharedPreferences.getInstance();
     final hash = prefs.getString(_keyPinHash) ?? '';
-    if (hash.isEmpty) return false;
+    final result = await _throttled(() async => hash.isNotEmpty && EncryptionService.verifyPin(pin, hash));
+    if (!result.ok) return result;
 
-    final isValid = EncryptionService.verifyPin(enteredPin, hash);
-    if (isValid) {
-      _currentSessionPin = enteredPin;
+    String content = '';
+    if (kIsWeb) {
+      content = prefs.getString(_keyLegacyWebBundle) ?? '';
+    } else {
+      final f = await _legacyBundleFile();
+      if (await f.exists()) content = await f.readAsString();
     }
-    return isValid;
+    final plain = content.trim().isEmpty ? '' : EncryptionService.decryptPayload(content, pin);
+    if (plain.isEmpty) {
+      await _initEmptyVault(); // in memory only: nothing is written while locked
+    } else {
+      _applyBundleMap(json.decode(plain) as Map<String, dynamic>);
+    }
+    _legacyMigrationPending = true;
+    return result;
+  }
+
+  /// Step 2: protect the data with a real passphrase and delete the old copy.
+  Future<void> completeLegacyMigration(String newPassphrase) async {
+    if (!_legacyMigrationPending) throw StateError('Old PIN not verified');
+    final (ring, dek) = await Keyring.create(newPassphrase);
+    _dataKey = dek;
+    await _writeEncryptedBundle(); // new file first, so data is never lost
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyKeyring, ring.toJsonString());
+    await prefs.setBool(_keyHasSetup, true);
+    await prefs.remove(_keyPinHash);
+    if (kIsWeb) {
+      await prefs.remove(_keyLegacyWebBundle);
+    } else {
+      final f = await _legacyBundleFile();
+      if (await f.exists()) await f.delete();
+    }
+    _legacyMigrationPending = false;
+  }
+
+  /// Re-wraps the data key under a new passphrase. The vault file itself does
+  /// not change. Returns a failed result if [currentPassphrase] is wrong.
+  Future<UnlockResult> changePassphrase(String currentPassphrase, String newPassphrase) async {
+    final prefs = await SharedPreferences.getInstance();
+    final ring = Keyring.fromJsonString(prefs.getString(_keyKeyring)!);
+    SecretKey? dek;
+    final result = await _throttled(() async {
+      try {
+        dek = await ring.unlock(currentPassphrase);
+        return true;
+      } on VaultCryptoException {
+        return false;
+      }
+    });
+    if (!result.ok) return result;
+    final newRing = await Keyring.wrap(dek!, newPassphrase);
+    await prefs.setString(_keyKeyring, newRing.toJsonString());
+    return result;
+  }
+
+  /// Locks the vault: forgets the key and drops decrypted data from memory.
+  void clearSession() {
+    _dataKey = null;
+    _legacyMigrationPending = false;
+    _items = [];
+    _wealthAccounts = [];
+    _vehicles = [];
+    _properties = [];
+    _warranties = [];
+    _members = [];
+    _policies = [];
+    _bills = [];
+    _healthRecords = [];
+    _maintenanceTasks = [];
+    _rentcastApiKey = '';
+    _marketcheckApiKey = '';
   }
 
   // NET WORTH CALCULATIONS
@@ -358,98 +495,90 @@ class StorageService {
     return File('${directory.path}/$_vaultFileName');
   }
 
+  Future<File> _legacyBundleFile() async {
+    final directory = await getApplicationDocumentsDirectory();
+    return File('${directory.path}/$_legacyVaultFileName');
+  }
+
+  /// Loads and decrypts the vault. Throws if the stored data cannot be
+  /// decrypted, instead of silently replacing it with an empty vault.
   Future<void> loadVaultBundle() async {
-    try {
-      String encryptedContent = '';
-      if (kIsWeb) {
-        final prefs = await SharedPreferences.getInstance();
-        encryptedContent = prefs.getString(_keyWebBundle) ?? '';
-      } else {
-        final file = await _getLocalBundleFile();
-        if (!await file.exists()) {
-          await _initEmptyVault();
-          return;
-        }
-        encryptedContent = await file.readAsString();
-      }
+    final key = _dataKey;
+    if (key == null) throw StateError('Vault is locked');
 
-      if (encryptedContent.trim().isEmpty) {
-        await _initEmptyVault();
-        return;
-      }
+    String encryptedContent = '';
+    if (kIsWeb) {
+      final prefs = await SharedPreferences.getInstance();
+      encryptedContent = prefs.getString(_keyWebBundle) ?? '';
+    } else {
+      final file = await _getLocalBundleFile();
+      if (await file.exists()) encryptedContent = await file.readAsString();
+    }
 
-      final plainJson = EncryptionService.decryptPayload(encryptedContent, _currentSessionPin);
-      if (plainJson.isEmpty) {
-        await _initEmptyVault();
-        return;
-      }
+    if (encryptedContent.trim().isEmpty) {
+      await _initEmptyVault();
+      return;
+    }
 
-      final Map<String, dynamic> data = json.decode(plainJson) as Map<String, dynamic>;
+    final plainJson = await VaultCrypto.decryptString(encryptedContent, key, context: _vaultContext);
+    _applyBundleMap(json.decode(plainJson) as Map<String, dynamic>);
+    if (_members.isEmpty) await _initEmptyVault();
+  }
 
-      _items = (data['items'] as List<dynamic>?)
-              ?.map((e) => VaultItem.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [];
-      _wealthAccounts = (data['wealthAccounts'] as List<dynamic>?)
-              ?.map((e) => WealthAccount.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [];
-      _vehicles = (data['vehicles'] as List<dynamic>?)
-              ?.map((e) => Vehicle.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [];
-      _properties = (data['properties'] as List<dynamic>?)
-              ?.map((e) => PropertyAsset.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [];
-      _warranties = (data['warranties'] as List<dynamic>?)
-              ?.map((e) => WarrantyReceipt.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [];
-      _members = (data['members'] as List<dynamic>?)
-              ?.map((e) => FamilyMember.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [];
-      _policies = (data['policies'] as List<dynamic>?)
-              ?.map((e) => InsurancePolicy.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [];
-      _bills = (data['bills'] as List<dynamic>?)
-              ?.map((e) => RecurringBill.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [];
-      _healthRecords = (data['healthRecords'] as List<dynamic>?)
-              ?.map((e) => HealthRecord.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [];
-      _maintenanceTasks = (data['maintenanceTasks'] as List<dynamic>?)
-              ?.map((e) => HomeMaintenanceTask.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [];
+  void _applyBundleMap(Map<String, dynamic> data) {
+    _items = (data['items'] as List<dynamic>?)
+            ?.map((e) => VaultItem.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        [];
+    _wealthAccounts = (data['wealthAccounts'] as List<dynamic>?)
+            ?.map((e) => WealthAccount.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        [];
+    _vehicles = (data['vehicles'] as List<dynamic>?)
+            ?.map((e) => Vehicle.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        [];
+    _properties = (data['properties'] as List<dynamic>?)
+            ?.map((e) => PropertyAsset.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        [];
+    _warranties = (data['warranties'] as List<dynamic>?)
+            ?.map((e) => WarrantyReceipt.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        [];
+    _members = (data['members'] as List<dynamic>?)
+            ?.map((e) => FamilyMember.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        [];
+    _policies = (data['policies'] as List<dynamic>?)
+            ?.map((e) => InsurancePolicy.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        [];
+    _bills = (data['bills'] as List<dynamic>?)
+            ?.map((e) => RecurringBill.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        [];
+    _healthRecords = (data['healthRecords'] as List<dynamic>?)
+            ?.map((e) => HealthRecord.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        [];
+    _maintenanceTasks = (data['maintenanceTasks'] as List<dynamic>?)
+            ?.map((e) => HomeMaintenanceTask.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        [];
 
-      _activeMemberId = data['activeMemberId'] as String? ?? (_members.isNotEmpty ? _members.first.id : '');
-      _rentcastApiKey = data['rentcastApiKey'] as String? ?? '';
-      _marketcheckApiKey = data['marketcheckApiKey'] as String? ?? '';
-      _defaultZipCode = data['defaultZipCode'] as String? ?? '';
-      final savedRates = data['exchangeRates'] as Map<String, dynamic>?;
-      if (savedRates != null && savedRates.isNotEmpty) {
-        _exchangeRates = savedRates.map((k, v) => MapEntry(k, (v as num).toDouble()));
-      }
-
-      if (_members.isEmpty) {
-        await _initEmptyVault();
-      }
-    } catch (_) {
-      if (_members.isEmpty) {
-        await _initEmptyVault();
-      }
+    _activeMemberId = data['activeMemberId'] as String? ?? (_members.isNotEmpty ? _members.first.id : '');
+    _rentcastApiKey = data['rentcastApiKey'] as String? ?? '';
+    _marketcheckApiKey = data['marketcheckApiKey'] as String? ?? '';
+    _defaultZipCode = data['defaultZipCode'] as String? ?? '';
+    final savedRates = data['exchangeRates'] as Map<String, dynamic>?;
+    if (savedRates != null && savedRates.isNotEmpty) {
+      _exchangeRates = savedRates.map((k, v) => MapEntry(k, (v as num).toDouble()));
     }
   }
 
-  Future<void> saveVaultBundle() async {
-    try {
-      final bundleMap = {
-        'version': 2,
+  Map<String, dynamic> _bundleMap() => {
+        'version': 3,
         'updatedAt': DateTime.now().toIso8601String(),
         'activeMemberId': _activeMemberId,
         'rentcastApiKey': _rentcastApiKey,
@@ -468,16 +597,33 @@ class StorageService {
         'maintenanceTasks': _maintenanceTasks.map((e) => e.toJson()).toList(),
       };
 
-      final jsonString = json.encode(bundleMap);
-      final encryptedContent = EncryptionService.encryptPayload(jsonString, _currentSessionPin);
-      if (kIsWeb) {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_keyWebBundle, encryptedContent);
-      } else {
-        final file = await _getLocalBundleFile();
-        await file.writeAsString(encryptedContent, flush: true);
-      }
-    } catch (_) {}
+  /// Encrypts and writes the vault. Writes are queued so two quick saves
+  /// cannot interleave, and the file is replaced atomically.
+  Future<void> saveVaultBundle() {
+    final next = _saveQueue.then((_) => _writeEncryptedBundle()).catchError((Object e) {
+      debugPrint('FamilyVault: save failed: $e');
+    });
+    _saveQueue = next;
+    return next;
+  }
+
+  Future<void> _writeEncryptedBundle() async {
+    final key = _dataKey;
+    if (key == null) return; // locked: never write plaintext or an empty vault
+    final encryptedContent = await VaultCrypto.encryptString(
+      json.encode(_bundleMap()),
+      key,
+      context: _vaultContext,
+    );
+    if (kIsWeb) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyWebBundle, encryptedContent);
+    } else {
+      final file = await _getLocalBundleFile();
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsString(encryptedContent, flush: true);
+      await tmp.rename(file.path);
+    }
   }
 
   // CRUD FOR ALL CATEGORIES
@@ -824,26 +970,126 @@ class StorageService {
     return fields;
   }
 
-  // CLOUD BACKUP ENCRYPTED BUNDLE (JSON EXPORT/IMPORT)
-  String exportCloudBackupJson() {
-    final bundleMap = {
+  // ---------------------------------------------------------------------------
+  // ENCRYPTED BACKUP FILE (.fvbackup) — vault data plus attached photos
+  // ---------------------------------------------------------------------------
+
+  /// Every attachment path referenced anywhere in the vault.
+  Set<String> _attachmentPaths() => {
+        for (final i in _items) if (i.attachmentPath.isNotEmpty) i.attachmentPath,
+        for (final w in _warranties) if (w.imagePath.isNotEmpty) w.imagePath,
+        for (final p in _policies) ...[
+          if (p.policyDocPath.isNotEmpty) p.policyDocPath,
+          if (p.claimDocPath.isNotEmpty) p.claimDocPath,
+        ],
+      };
+
+  /// Builds an encrypted backup protected by [password]. The file can be
+  /// restored on any device with just that password.
+  Future<BackupExport> exportEncryptedBackup(String password) async {
+    final attachments = <String, Map<String, String>>{};
+    final missing = <String>[];
+    for (final path in _attachmentPaths()) {
+      try {
+        final bytes = await _readAttachment(path);
+        attachments[path] = {
+          'name': _baseName(path),
+          'data': base64.encode(bytes),
+        };
+      } catch (_) {
+        missing.add(path);
+      }
+    }
+
+    final payload = utf8.encode(json.encode({
       'app': 'FamilyVault',
-      'version': 2,
+      'format': 'familyvault-backup',
+      'version': 3,
       'exportedAt': DateTime.now().toIso8601String(),
-      'members': _members.map((e) => e.toJson()).toList(),
-      'wealthAccounts': _wealthAccounts.map((e) => e.toJson()).toList(),
-      'vehicles': _vehicles.map((e) => e.toJson()).toList(),
-      'properties': _properties.map((e) => e.toJson()).toList(),
-      'warranties': _warranties.map((e) => e.toJson()).toList(),
-      'policies': _policies.map((e) => e.toJson()).toList(),
-      'bills': _bills.map((e) => e.toJson()).toList(),
-      'healthRecords': _healthRecords.map((e) => e.toJson()).toList(),
-      'maintenanceTasks': _maintenanceTasks.map((e) => e.toJson()).toList(),
-      'items': _items.map((e) => e.toJson()).toList(),
-    };
-    return const JsonEncoder.withIndent('  ').convert(bundleMap);
+      'vault': _bundleMap(),
+      'attachments': attachments,
+    }));
+    final bytes = await EncryptedBackupFile.seal(payload, password);
+    final stamp = DateTime.now().toIso8601String().substring(0, 10);
+    return BackupExport(
+      bytes: bytes,
+      fileName: 'familyvault-backup-$stamp.fvbackup',
+      photosIncluded: attachments.length,
+      photosMissing: missing.length,
+    );
   }
 
+  /// Restores an encrypted backup, replacing the current vault contents.
+  /// Throws [VaultCryptoException] on a wrong password or damaged file.
+  Future<BackupRestore> restoreEncryptedBackup(List<int> fileBytes, String password) async {
+    if (_dataKey == null) throw StateError('Vault is locked');
+    final plain = await EncryptedBackupFile.open(fileBytes, password);
+    final data = json.decode(utf8.decode(plain)) as Map<String, dynamic>;
+    if (data['format'] != 'familyvault-backup') {
+      throw VaultCryptoException('Not a FamilyVault backup');
+    }
+
+    // Write photos back to disk and remember where they went.
+    final attachments = (data['attachments'] as Map<String, dynamic>? ?? {});
+    final remap = <String, String>{};
+    for (final entry in attachments.entries) {
+      final a = entry.value as Map<String, dynamic>;
+      final bytes = base64.decode(a['data'] as String);
+      remap[entry.key] = await _storeRestoredAttachment(a['name'] as String? ?? 'photo', bytes);
+    }
+
+    final vault = _replacePaths(data['vault'], remap) as Map<String, dynamic>;
+    _applyBundleMap(vault);
+    if (_members.isEmpty) {
+      await _initEmptyVault();
+    } else {
+      await saveVaultBundle();
+    }
+    return BackupRestore(photosRestored: remap.length);
+  }
+
+  Future<List<int>> _readAttachment(String path) async {
+    if (path.startsWith('data:')) return UriData.parse(path).contentAsBytes();
+    return XFile(path).readAsBytes();
+  }
+
+  Future<String> _storeRestoredAttachment(String name, List<int> bytes) async {
+    if (kIsWeb) {
+      // GUESS: the web build has no app folder, so photos come back as
+      // data: URIs kept inside the (encrypted) vault. Browser storage is
+      // small (about 5 MB), so large photo sets may not fit on web.
+      return UriData.fromBytes(bytes, mimeType: _mimeFor(name)).toString();
+    }
+    final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/attachments');
+    await dir.create(recursive: true);
+    final safe = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final file = File('${dir.path}/${const Uuid().v4()}_$safe');
+    await file.writeAsBytes(bytes, flush: true);
+    return file.path;
+  }
+
+  static Object? _replacePaths(Object? node, Map<String, String> remap) {
+    if (node is String) return remap[node] ?? node;
+    if (node is List) return node.map((e) => _replacePaths(e, remap)).toList();
+    if (node is Map) return node.map((k, v) => MapEntry(k as String, _replacePaths(v, remap)));
+    return node;
+  }
+
+  static String _baseName(String path) {
+    if (path.startsWith('data:') || path.startsWith('blob:')) return 'photo.jpg';
+    return path.split(RegExp(r'[\\/]')).last;
+  }
+
+  static String _mimeFor(String name) {
+    final n = name.toLowerCase();
+    if (n.endsWith('.png')) return 'image/png';
+    if (n.endsWith('.pdf')) return 'application/pdf';
+    if (n.endsWith('.webp')) return 'image/webp';
+    if (n.endsWith('.heic')) return 'image/heic';
+    return 'image/jpeg';
+  }
+
+  /// Restores an old unencrypted JSON backup made by earlier app versions.
   Future<bool> restoreCloudBackupJson(String jsonString) async {
     try {
       final data = json.decode(jsonString) as Map<String, dynamic>;
@@ -906,4 +1152,40 @@ class StorageService {
       return false;
     }
   }
+}
+
+enum VaultSecurityState { notSetUp, legacyPin, passphrase }
+
+class UnlockResult {
+  final bool ok;
+  final int attemptsUsed;
+  final DateTime? lockedUntil;
+
+  const UnlockResult.success()
+      : ok = true,
+        attemptsUsed = 0,
+        lockedUntil = null;
+  const UnlockResult.wrong({required this.attemptsUsed, this.lockedUntil}) : ok = false;
+  const UnlockResult.lockedOut(DateTime until)
+      : ok = false,
+        attemptsUsed = 0,
+        lockedUntil = until;
+}
+
+class BackupExport {
+  final Uint8List bytes;
+  final String fileName;
+  final int photosIncluded;
+  final int photosMissing;
+  const BackupExport({
+    required this.bytes,
+    required this.fileName,
+    required this.photosIncluded,
+    required this.photosMissing,
+  });
+}
+
+class BackupRestore {
+  final int photosRestored;
+  const BackupRestore({required this.photosRestored});
 }
