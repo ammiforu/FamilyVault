@@ -1,6 +1,10 @@
 import 'dart:convert';
+
 import 'package:crypto/crypto.dart';
 
+// LEGACY ONLY. This is the old PIN-hash + XOR scheme, which is not real
+// encryption. It is kept solely to read vaults made by older versions once,
+// so they can be migrated to the AES-GCM format in vault_crypto.dart.
 class EncryptionService {
   static String hashPin(String pin, {String salt = 'FamilyVaultSalt2026'}) {
     final bytes = utf8.encode('$salt:$pin');

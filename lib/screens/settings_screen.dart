@@ -22,72 +22,80 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late bool _isDarkMode = widget.isDarkMode;
 
-  void _changePinDialog() {
-    final oldPinCtrl = TextEditingController();
-    final newPinCtrl = TextEditingController();
-    final confirmPinCtrl = TextEditingController();
+  void _changePassphraseDialog() {
+    final oldCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    String error = '';
+    bool busy = false;
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Change Master PIN'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: oldPinCtrl,
-              obscureText: true,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Current PIN'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: newPinCtrl,
-              obscureText: true,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'New 4-6 Digit PIN'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: confirmPinCtrl,
-              obscureText: true,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Confirm New PIN'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Change vault passphrase'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: oldCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Current passphrase'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: newCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'New passphrase (${PassphrasePolicy.minLength}+ characters)'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: confirmCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Confirm new passphrase'),
+              ),
+              if (error.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(error, style: TextStyle(color: Theme.of(ctx).colorScheme.error, fontSize: 13)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: busy ? null : () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      final problem = PassphrasePolicy.validate(newCtrl.text) ??
+                          (newCtrl.text != confirmCtrl.text ? 'New passphrases do not match.' : null);
+                      if (problem != null) {
+                        setDialogState(() => error = problem);
+                        return;
+                      }
+                      setDialogState(() {
+                        busy = true;
+                        error = '';
+                      });
+                      final r = await StorageService.instance.changePassphrase(oldCtrl.text, newCtrl.text);
+                      if (!ctx.mounted) return;
+                      if (!r.ok) {
+                        setDialogState(() {
+                          busy = false;
+                          error = r.lockedUntil != null
+                              ? 'Too many wrong attempts. Try again later.'
+                              : 'Current passphrase is incorrect.';
+                        });
+                        return;
+                      }
+                      Navigator.of(ctx).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Vault passphrase updated.'), behavior: SnackBarBehavior.floating),
+                      );
+                    },
+              child: const Text('Update passphrase'),
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () async {
-              final oldValid = await StorageService.instance.verifyMasterPin(oldPinCtrl.text);
-              if (!oldValid) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Current PIN is incorrect!'), behavior: SnackBarBehavior.floating),
-                  );
-                }
-                return;
-              }
-              if (newPinCtrl.text.length < 4 || newPinCtrl.text != confirmPinCtrl.text) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('New PINs must match and be at least 4 digits!'), behavior: SnackBarBehavior.floating),
-                  );
-                }
-                return;
-              }
-              await StorageService.instance.setupMasterPin(newPinCtrl.text);
-              if (ctx.mounted) {
-                Navigator.of(ctx).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Master PIN updated successfully!'), behavior: SnackBarBehavior.floating),
-                );
-              }
-            },
-            child: const Text('Update PIN'),
-          ),
-        ],
       ),
     );
   }
@@ -106,7 +114,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _lockNow() {
     StorageService.instance.clearSession();
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LockScreen(isConfigured: true)),
+      MaterialPageRoute(builder: (_) => LockScreen(
+        initialState: VaultSecurityState.passphrase,
+        onThemeToggle: widget.onThemeToggle,
+        isDarkMode: _isDarkMode,
+      )),
       (route) => false,
     );
   }
@@ -247,16 +259,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 ListTile(
                   leading: const Icon(Icons.pin_outlined),
-                  title: const Text('Change Master PIN'),
-                  subtitle: const Text('Update your local security PIN code'),
+                  title: const Text('Change vault passphrase'),
+                  subtitle: const Text('Re-protects your vault key; data stays as is'),
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: _changePinDialog,
+                  onTap: _changePassphraseDialog,
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.lock_clock_outlined),
                   title: const Text('Lock Vault Now'),
-                  subtitle: const Text('Immediately lock and require PIN to re-enter'),
+                  subtitle: const Text('Immediately lock and require your passphrase to re-enter'),
                   trailing: const Icon(Icons.lock_rounded, color: Colors.orange),
                   onTap: _lockNow,
                 ),
