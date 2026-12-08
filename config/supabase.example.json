@@ -1,5 +1,5 @@
 {
-  "SUPABASE_URL": "https://your-tunnel-hostname.example.com",
+  "SUPABASE_URL": "https://api.maanyaventures.com",
   "SUPABASE_LAN_URL": "http://192.168.8.141:8001",
   "SUPABASE_ANON_KEY": "paste-the-anon-key-here"
 }
