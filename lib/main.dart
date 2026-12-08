@@ -2,12 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/lock_screen.dart';
 import 'services/storage_service.dart';
-import 'sharing/supabase_sharing_backend.dart';
 import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SupabaseConfig.ensureInitialized(); // no-op unless sharing is configured
   final isConfigured = await StorageService.instance.isVaultConfigured();
   final prefs = await SharedPreferences.getInstance();
   final isDark = prefs.getBool('theme_is_dark') ?? true;

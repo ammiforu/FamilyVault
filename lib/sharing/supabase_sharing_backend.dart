@@ -1,25 +1,62 @@
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'sharing_backend.dart';
 
-/// Supabase project settings, passed at build time:
-///   flutter run --dart-define=SUPABASE_URL=https://xyz.supabase.co \
-///               --dart-define=SUPABASE_ANON_KEY=eyJ...
+/// Supabase connection settings, read at build time from
+/// config/supabase.local.json via --dart-define-from-file:
+///
+/// * SUPABASE_URL: the main HTTPS address (e.g. the Cloudflare Tunnel URL).
+/// * SUPABASE_LAN_URL: optional plain-HTTP address on the home network, used
+///   only when the main address can't be reached.
+/// * SUPABASE_ANON_KEY: the project's anon (public) key.
 class SupabaseConfig {
   static const url = String.fromEnvironment('SUPABASE_URL');
+  static const lanUrl = String.fromEnvironment('SUPABASE_LAN_URL');
   static const anonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
-  static bool get isSet => url.isNotEmpty && anonKey.isNotEmpty;
+  static bool get isSet => (url.isNotEmpty || lanUrl.isNotEmpty) && anonKey.isNotEmpty;
 
   static bool _initialized = false;
+  static String? _activeUrl;
+
+  /// The address in use after [ensureInitialized], for display.
+  static String? get activeUrl => _activeUrl;
 
   /// Safe to call more than once; does nothing when not configured.
   static Future<void> ensureInitialized() async {
     if (!isSet || _initialized) return;
     try {
-      await Supabase.initialize(url: url, anonKey: anonKey);
+      final chosen = await chooseUrl(primary: url, fallback: lanUrl, isReachable: _healthy);
+      await Supabase.initialize(url: chosen, anonKey: anonKey);
+      _activeUrl = chosen;
       _initialized = true;
     } catch (_) {
-      // Never block app start on the sync server; the sharing screen retries.
+      // Never block the app on the sync server; the sharing screen retries.
+    }
+  }
+
+  /// Main address first; the fallback only if the main one is down and the
+  /// fallback answers. If neither answers, stay on the main address.
+  static Future<String> chooseUrl({
+    required String primary,
+    required String fallback,
+    required Future<bool> Function(String) isReachable,
+  }) async {
+    if (fallback.isEmpty) return primary;
+    if (primary.isEmpty) return fallback;
+    if (await isReachable(primary)) return primary;
+    if (await isReachable(fallback)) return fallback;
+    return primary;
+  }
+
+  static Future<bool> _healthy(String base) async {
+    try {
+      final res = await http
+          .get(Uri.parse('$base/auth/v1/health'), headers: {'apikey': anonKey})
+          .timeout(const Duration(seconds: 3));
+      return res.statusCode < 500;
+    } catch (_) {
+      return false;
     }
   }
 }

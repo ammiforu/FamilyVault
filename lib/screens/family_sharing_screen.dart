@@ -199,7 +199,8 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
           leading: const Icon(Icons.verified_user_outlined),
           title: Text(me.email),
           subtitle: Text('Your safety code: $_mySafetyCode\n'
-              'Family members can compare this with what their app shows for you.'),
+              'Family members can compare this with what their app shows for you.'
+              '${SupabaseConfig.activeUrl != null ? '\nServer: ${SupabaseConfig.activeUrl}' : ''}'),
           isThreeLine: true,
         ),
       ),

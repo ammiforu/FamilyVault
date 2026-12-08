@@ -35,8 +35,14 @@ Works with supabase.com or a self-hosted Supabase.
    and `GOTRUE_MAILER_TEMPLATES_CONFIRMATION` at HTML templates that include
    `{{ .Token }}`, and set `GOTRUE_MAILER_OTP_LENGTH=6`.
 3. Copy `config/supabase.example.json` to `config/supabase.local.json` and fill
-   in the URL and anon key. That file is git-ignored. The anon key is meant for
-   apps; never put the service role key or database password in it.
+   it in. That file is git-ignored. The anon key is meant for apps; never put
+   the service role key or database password in it.
+   * `SUPABASE_URL`: the main HTTPS address, e.g. your Cloudflare Tunnel hostname.
+   * `SUPABASE_LAN_URL` (optional): the plain-HTTP home address. The app tries
+     the main address first and uses this only if the main one doesn't answer.
+     Leave it out to always use HTTPS.
+   * `SUPABASE_ANON_KEY`.
+   Changing the server later only means editing this file and rebuilding.
 4. Run the app with it:
    * Windows: `.\scripts\run_with_supabase.ps1` (desktop),
      `-Device <id>` for a phone from `flutter devices`, or `-Apk` for a release APK.
@@ -46,15 +52,17 @@ Works with supabase.com or a self-hosted Supabase.
    Without a config, the Family Sharing screen says sharing isn't set up and
    the rest of the app works as before.
 
-### Home-network server over plain HTTP
+### HTTPS and the home-network fallback
 
-The self-hosted server at `http://192.168.8.141:8001` has no HTTPS, so the
-builds allow cleartext HTTP to that address only: Android via
-`res/xml/network_security_config.xml`, iOS/macOS via `NSAllowsLocalNetworking`.
-Phones must be on the home Wi-Fi to sync. Records stay end-to-end encrypted,
-but sign-in codes and session tokens cross the Wi-Fi unencrypted; put the
-server behind HTTPS (for example Caddy, or Tailscale for access away from home)
-before relying on it, and drop the cleartext exception then.
+The main address should be HTTPS (Cloudflare Tunnel to the API gateway on port
+8001). Only the API needs to be in the tunnel: keep Studio (port 3002) off it,
+or put it behind Cloudflare Access.
+
+The optional LAN fallback is plain HTTP, so the builds allow cleartext HTTP to
+`192.168.8.141` only: Android via `res/xml/network_security_config.xml`,
+iOS/macOS via `NSAllowsLocalNetworking`. Records stay end-to-end encrypted
+either way, but sign-in codes and session tokens cross the Wi-Fi unencrypted
+when the fallback is used. Remove `SUPABASE_LAN_URL` to turn it off.
 
 ## Using it
 
