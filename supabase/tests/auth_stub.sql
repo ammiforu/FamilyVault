@@ -1,4 +1,5 @@
--- Minimal stand-in for Supabase's auth schema, for testing migrations on plain Postgres.
+-- Minimal stand-in for Supabase's auth schema so the migrations and RLS can be
+-- tested on plain Postgres. Not used in a real Supabase project.
 create schema if not exists auth;
 create table if not exists auth.users (id uuid primary key, email text);
 create or replace function auth.jwt() returns jsonb language sql stable as $$

@@ -47,3 +47,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Supabase connection for local builds (see docs/SHARING.md)
+/config/supabase.local.json
