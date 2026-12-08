@@ -159,18 +159,20 @@ class ApiService {
     return '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
   }
 
-  /// Fetch live free exchange rates relative to USD.
-  Future<Map<String, double>> fetchExchangeRates({String base = 'USD'}) async {
+  /// Fetch live free exchange rates relative to USD. Returns null on network/API failure.
+  Future<Map<String, double>?> fetchExchangeRates({String base = 'USD'}) async {
     try {
       final uri = Uri.parse('https://open.er-api.com/v6/latest/$base');
       final resp = await http.get(uri).timeout(const Duration(seconds: 6));
       if (resp.statusCode == 200) {
         final data = json.decode(resp.body) as Map<String, dynamic>;
         final rates = data['rates'] as Map<String, dynamic>? ?? {};
-        return rates.map((k, v) => MapEntry(k, (v as num).toDouble()));
+        if (rates.isNotEmpty) {
+          return rates.map((k, v) => MapEntry(k, (v as num).toDouble()));
+        }
       }
     } catch (_) {}
-    return {'USD': 1.0, 'EUR': 0.92, 'GBP': 0.79, 'INR': 84.0, 'CAD': 1.39, 'AUD': 1.53};
+    return null;
   }
 
   /// Fetch CSV content directly from a shared Google Sheets URL.
@@ -350,5 +352,185 @@ class ApiService {
     final clamped = value.clamp(2500.0, 150000.0);
     // Round to nearest $100
     return (clamped / 100.0).round() * 100.0;
+  }
+
+  /// Fetch live Automated Valuation Model (AVM) property value from RentCast API v1.
+  Future<({
+    bool success,
+    double price,
+    double priceLow,
+    double priceHigh,
+    double bedrooms,
+    double bathrooms,
+    int squareFeet,
+    int yearBuilt,
+    String error,
+  })> fetchRentCastHomeValue({
+    required String apiKey,
+    String? address,
+    double? latitude,
+    double? longitude,
+    double? bedrooms,
+    double? bathrooms,
+    int? squareFeet,
+  }) async {
+    final key = apiKey.trim();
+    if (key.isEmpty) {
+      return (
+        success: false,
+        price: 0.0,
+        priceLow: 0.0,
+        priceHigh: 0.0,
+        bedrooms: 0.0,
+        bathrooms: 0.0,
+        squareFeet: 0,
+        yearBuilt: 0,
+        error: 'Add your RentCast API key in Settings → Live Valuation APIs.',
+      );
+    }
+
+    final params = <String, String>{};
+    if (address != null && address.trim().isNotEmpty) {
+      params['address'] = address.trim();
+    } else if (latitude != null && longitude != null) {
+      params['latitude'] = latitude.toString();
+      params['longitude'] = longitude.toString();
+    } else {
+      return (
+        success: false,
+        price: 0.0,
+        priceLow: 0.0,
+        priceHigh: 0.0,
+        bedrooms: 0.0,
+        bathrooms: 0.0,
+        squareFeet: 0,
+        yearBuilt: 0,
+        error: 'Enter an address or pin a location first.',
+      );
+    }
+
+    if (bedrooms != null && bedrooms > 0) params['bedrooms'] = bedrooms.toString();
+    if (bathrooms != null && bathrooms > 0) params['bathrooms'] = bathrooms.toString();
+    if (squareFeet != null && squareFeet > 0) params['squareFootage'] = squareFeet.toString();
+
+    try {
+      final uri = Uri.https('api.rentcast.io', '/v1/avm/value', params);
+      final resp = await http.get(
+        uri,
+        headers: {
+          'accept': 'application/json',
+          'X-Api-Key': key,
+        },
+      ).timeout(const Duration(seconds: 10));
+
+      if (resp.statusCode == 200) {
+        final data = json.decode(resp.body) as Map<String, dynamic>;
+        final price = (data['price'] as num?)?.toDouble() ?? 0.0;
+        final low = (data['priceRangeLow'] as num?)?.toDouble() ?? 0.0;
+        final high = (data['priceRangeHigh'] as num?)?.toDouble() ?? 0.0;
+        final subj = data['subjectProperty'] as Map<String, dynamic>? ?? {};
+        return (
+          success: price > 0,
+          price: price,
+          priceLow: low,
+          priceHigh: high,
+          bedrooms: (subj['bedrooms'] as num?)?.toDouble() ?? 0.0,
+          bathrooms: (subj['bathrooms'] as num?)?.toDouble() ?? 0.0,
+          squareFeet: (subj['squareFootage'] as num?)?.toInt() ?? 0,
+          yearBuilt: (subj['yearBuilt'] as num?)?.toInt() ?? 0,
+          error: price > 0 ? '' : 'No valuation returned for this address.',
+        );
+      }
+      return (
+        success: false,
+        price: 0.0,
+        priceLow: 0.0,
+        priceHigh: 0.0,
+        bedrooms: 0.0,
+        bathrooms: 0.0,
+        squareFeet: 0,
+        yearBuilt: 0,
+        error: 'RentCast HTTP ${resp.statusCode}: Check API key or address.',
+      );
+    } catch (e) {
+      return (
+        success: false,
+        price: 0.0,
+        priceLow: 0.0,
+        priceHigh: 0.0,
+        bedrooms: 0.0,
+        bathrooms: 0.0,
+        squareFeet: 0,
+        yearBuilt: 0,
+        error: 'Network error: $e',
+      );
+    }
+  }
+
+  /// Fetch live market vehicle price from MarketCheck API v2 using VIN & mileage.
+  Future<({bool success, double price, double msrp, String error})> fetchMarketCheckVehicleValue({
+    required String apiKey,
+    required String vin,
+    int? miles,
+    String? zip,
+  }) async {
+    final key = apiKey.trim();
+    final cleanedVin = vin.trim().toUpperCase();
+    if (key.isEmpty) {
+      return (
+        success: false,
+        price: 0.0,
+        msrp: 0.0,
+        error: 'Add your MarketCheck API key in Settings → Live Valuation APIs.',
+      );
+    }
+    if (cleanedVin.length != 17) {
+      return (
+        success: false,
+        price: 0.0,
+        msrp: 0.0,
+        error: 'A 17-character VIN is required for live MarketCheck valuation.',
+      );
+    }
+
+    final params = <String, String>{
+      'api_key': key,
+      'vin': cleanedVin,
+    };
+    if (miles != null && miles > 0) params['miles'] = miles.toString();
+    if (zip != null && zip.trim().isNotEmpty) params['zip'] = zip.trim();
+
+    try {
+      final uri = Uri.https('api.marketcheck.com', '/v2/predict/car/us/marketcheck_price', params);
+      final resp = await http.get(
+        uri,
+        headers: {'accept': 'application/json'},
+      ).timeout(const Duration(seconds: 10));
+
+      if (resp.statusCode == 200) {
+        final data = json.decode(resp.body) as Map<String, dynamic>;
+        final price = (data['marketcheck_price'] as num?)?.toDouble() ?? 0.0;
+        final msrp = (data['msrp'] as num?)?.toDouble() ?? 0.0;
+        return (
+          success: price > 0,
+          price: price,
+          msrp: msrp,
+          error: price > 0 ? '' : 'No MarketCheck price found for this VIN.',
+        );
+      }
+      return (
+        success: false,
+        price: 0.0,
+        msrp: 0.0,
+        error: 'MarketCheck HTTP ${resp.statusCode}: Check API key, VIN, or ZIP.',
+      );
+    } catch (e) {
+      return (
+        success: false,
+        price: 0.0,
+        msrp: 0.0,
+        error: 'Network error: $e',
+      );
+    }
   }
 }

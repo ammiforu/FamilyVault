@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../models/property_asset.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
+import '../theme/app_theme.dart';
 
 class PropertyScreen extends StatefulWidget {
   const PropertyScreen({super.key});
@@ -44,7 +45,9 @@ class PropertyScreen extends StatefulWidget {
     List<AddressSuggestion> suggestions = [];
     bool isSearching = false;
     bool isFetchingOsm = false;
+    bool isFetchingValue = false;
     bool noResultsFound = false;
+    DateTime? lastValuationUpdated = prop?.lastValuationUpdated;
     Timer? debounce;
     final pickerMapController = MapController();
 
@@ -54,6 +57,53 @@ class PropertyScreen extends StatefulWidget {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
+          Future<void> fetchLivePropertyValue() async {
+            final key = StorageService.instance.rentcastApiKey;
+            if (key.isEmpty) {
+              ScaffoldMessenger.of(ctx).showSnackBar(
+                const SnackBar(
+                  content: Text('Add your RentCast API key in More → Vault Security → Live Valuation APIs.'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+              return;
+            }
+            setModalState(() => isFetchingValue = true);
+            final res = await ApiService.instance.fetchRentCastHomeValue(
+              apiKey: key,
+              address: addressCtrl.text,
+              latitude: hasPickedLocation ? selectedLat : null,
+              longitude: hasPickedLocation ? selectedLng : null,
+              bedrooms: double.tryParse(bedsCtrl.text),
+              bathrooms: double.tryParse(bathsCtrl.text),
+              squareFeet: int.tryParse(sqFtCtrl.text),
+            );
+            if (ctx.mounted) {
+              setModalState(() {
+                isFetchingValue = false;
+                if (res.success) {
+                  valueCtrl.text = res.price.toStringAsFixed(0);
+                  lastValuationUpdated = DateTime.now();
+                  if (res.bedrooms > 0 && bedsCtrl.text.isEmpty) bedsCtrl.text = res.bedrooms.toString();
+                  if (res.bathrooms > 0 && bathsCtrl.text.isEmpty) bathsCtrl.text = res.bathrooms.toString();
+                  if (res.squareFeet > 0 && sqFtCtrl.text.isEmpty) sqFtCtrl.text = res.squareFeet.toString();
+                  if (res.yearBuilt > 0 && yearBuiltCtrl.text.isEmpty) yearBuiltCtrl.text = res.yearBuilt.toString();
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(
+                      content: Text('✓ Live RentCast AVM: \$${res.price.toStringAsFixed(0)}'),
+                      backgroundColor: Colors.green,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                } else {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(content: Text(res.error), behavior: SnackBarBehavior.floating),
+                  );
+                }
+              });
+            }
+          }
+
           Future<void> runSearch(String query) async {
             if (query.trim().length < 3) {
               setModalState(() {
@@ -362,14 +412,24 @@ class PropertyScreen extends StatefulWidget {
                       Row(
                         children: [
                           Expanded(
+                            flex: 2,
                             child: TextField(
                               controller: valueCtrl,
                               keyboardType: TextInputType.number,
                               decoration: const InputDecoration(labelText: 'Market Value', prefixText: '\$ ', border: OutlineInputBorder()),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 8),
+                          IconButton.filledTonal(
+                            tooltip: 'Fetch Live Value (RentCast)',
+                            onPressed: isFetchingValue ? null : fetchLivePropertyValue,
+                            icon: isFetchingValue
+                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                : const Icon(Icons.auto_graph_rounded),
+                          ),
+                          const SizedBox(width: 8),
                           Expanded(
+                            flex: 2,
                             child: TextField(
                               controller: mortgageCtrl,
                               keyboardType: TextInputType.number,
@@ -446,6 +506,7 @@ class PropertyScreen extends StatefulWidget {
                           parcelNumber: parcelCtrl.text.trim(),
                           assignedMember: memberCtrl.text.trim().isEmpty ? 'Entire Family' : memberCtrl.text.trim(),
                           notes: notesCtrl.text.trim(),
+                          lastValuationUpdated: lastValuationUpdated,
                         );
 
                         if (isEdit) {
@@ -478,6 +539,56 @@ class _PropertyScreenState extends State<PropertyScreen> {
   final currencyFormat = NumberFormat.currency(symbol: '\$', decimalDigits: 0);
   final MapController _mainMapController = MapController();
   bool _showMap = true;
+  bool _isSyncingValues = false;
+
+  Future<void> _syncAllPropertyValues() async {
+    final key = StorageService.instance.rentcastApiKey;
+    if (key.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Add your RentCast API key in More → Vault Security → Live Valuation APIs.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    final properties = StorageService.instance.properties;
+    if (properties.isEmpty) return;
+
+    setState(() => _isSyncingValues = true);
+    int updatedCount = 0;
+    for (final p in properties) {
+      final res = await ApiService.instance.fetchRentCastHomeValue(
+        apiKey: key,
+        address: p.fullAddress,
+        latitude: p.latitude,
+        longitude: p.longitude,
+        bedrooms: p.bedrooms,
+        bathrooms: p.bathrooms,
+        squareFeet: p.squareFeet,
+      );
+      if (res.success) {
+        p.estimatedMarketValue = res.price;
+        p.lastValuationUpdated = DateTime.now();
+        await StorageService.instance.updateProperty(p);
+        updatedCount++;
+      }
+    }
+    if (mounted) {
+      setState(() => _isSyncingValues = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            updatedCount > 0
+                ? '✓ Synced live values for $updatedCount propert${updatedCount == 1 ? 'y' : 'ies'}!'
+                : 'Could not update property values. Check addresses or API key.',
+          ),
+          backgroundColor: updatedCount > 0 ? Colors.green : Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
 
   Future<void> _openExternalMapPin(PropertyAsset prop) async {
     Uri mapUri;
@@ -532,13 +643,21 @@ class _PropertyScreenState extends State<PropertyScreen> {
         ),
         actions: [
           IconButton(
+            icon: _isSyncingValues
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.sync_rounded),
+            tooltip: 'Sync Live Home Values (RentCast)',
+            onPressed: _isSyncingValues ? null : _syncAllPropertyValues,
+          ),
+          IconButton(
             icon: Icon(_showMap ? Icons.view_list_rounded : Icons.map_rounded),
             tooltip: _showMap ? 'Hide Map' : 'Show Map',
             onPressed: () => setState(() => _showMap = !_showMap),
           ),
         ],
       ),
-      body: ListView(
+      body: ResponsiveContent(
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
         children: [
           if (_showMap) ...[
@@ -823,6 +942,7 @@ class _PropertyScreenState extends State<PropertyScreen> {
               );
             }),
         ],
+      ),
       ),
     );
   }

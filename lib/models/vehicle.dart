@@ -54,6 +54,7 @@ class Vehicle {
   DateTime? insuranceExpiry;
   String assignedMember;
   double estimatedValue;
+  DateTime? lastValuationUpdated;
   List<MaintenanceLog> logs;
 
   Vehicle({
@@ -72,6 +73,7 @@ class Vehicle {
     this.insuranceExpiry,
     this.assignedMember = 'Entire Family',
     this.estimatedValue = 0.0,
+    this.lastValuationUpdated,
     List<MaintenanceLog>? logs,
   }) : logs = logs ?? [];
 
@@ -98,6 +100,7 @@ class Vehicle {
     'insuranceExpiry': insuranceExpiry?.toIso8601String(),
     'assignedMember': assignedMember,
     'estimatedValue': estimatedValue,
+    'lastValuationUpdated': lastValuationUpdated?.toIso8601String(),
     'logs': logs.map((l) => l.toJson()).toList(),
   };
 
@@ -121,6 +124,9 @@ class Vehicle {
         : null,
     assignedMember: json['assignedMember'] as String? ?? 'Entire Family',
     estimatedValue: (json['estimatedValue'] as num?)?.toDouble() ?? 0.0,
+    lastValuationUpdated: json['lastValuationUpdated'] != null
+        ? DateTime.tryParse(json['lastValuationUpdated'] as String)
+        : null,
     logs: (json['logs'] as List<dynamic>?)
             ?.map((e) => MaintenanceLog.fromJson(e as Map<String, dynamic>))
             .toList() ??

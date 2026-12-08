@@ -16,6 +16,7 @@ class PropertyAsset {
   DateTime? propertyTaxDueDate;
   String assignedMember;
   String notes;
+  DateTime? lastValuationUpdated;
 
   PropertyAsset({
     required this.id,
@@ -35,6 +36,7 @@ class PropertyAsset {
     this.propertyTaxDueDate,
     this.assignedMember = 'Entire Family',
     this.notes = '',
+    this.lastValuationUpdated,
   });
 
   double get equity => (estimatedMarketValue - mortgageRemaining).clamp(0.0, double.infinity);
@@ -57,6 +59,7 @@ class PropertyAsset {
     'propertyTaxDueDate': propertyTaxDueDate?.toIso8601String(),
     'assignedMember': assignedMember,
     'notes': notes,
+    'lastValuationUpdated': lastValuationUpdated?.toIso8601String(),
   };
 
   factory PropertyAsset.fromJson(Map<String, dynamic> json) => PropertyAsset(
@@ -79,5 +82,8 @@ class PropertyAsset {
         : null,
     assignedMember: json['assignedMember'] as String? ?? 'Entire Family',
     notes: json['notes'] as String? ?? '',
+    lastValuationUpdated: json['lastValuationUpdated'] != null
+        ? DateTime.tryParse(json['lastValuationUpdated'] as String)
+        : null,
   );
 }

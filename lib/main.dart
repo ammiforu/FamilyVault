@@ -1,86 +1,56 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/lock_screen.dart';
 import 'services/storage_service.dart';
+import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final isConfigured = await StorageService.instance.isVaultConfigured();
+  final prefs = await SharedPreferences.getInstance();
+  final isDark = prefs.getBool('theme_is_dark') ?? true;
 
-  runApp(FamilyVaultApp(isConfigured: isConfigured));
+  runApp(FamilyVaultApp(isConfigured: isConfigured, initialIsDark: isDark));
 }
 
 class FamilyVaultApp extends StatefulWidget {
   final bool isConfigured;
-  const FamilyVaultApp({super.key, required this.isConfigured});
+  final bool initialIsDark;
+  const FamilyVaultApp({
+    super.key,
+    required this.isConfigured,
+    this.initialIsDark = true,
+  });
 
   @override
   State<FamilyVaultApp> createState() => _FamilyVaultAppState();
 }
 
 class _FamilyVaultAppState extends State<FamilyVaultApp> {
-  final ThemeMode _themeMode = ThemeMode.dark;
+  late ThemeMode _themeMode = widget.initialIsDark ? ThemeMode.dark : ThemeMode.light;
+
+  Future<void> _toggleTheme() async {
+    final nextDark = _themeMode != ThemeMode.dark;
+    setState(() {
+      _themeMode = nextDark ? ThemeMode.dark : ThemeMode.light;
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('theme_is_dark', nextDark);
+  }
 
   @override
   Widget build(BuildContext context) {
-    const primaryAccent = Color(0xFF6366F1); // Modern Indigo
-    const secondaryAccent = Color(0xFF10B981); // Emerald
-
     return MaterialApp(
       title: 'FamilyVault',
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: primaryAccent,
-          secondary: secondaryAccent,
-          brightness: Brightness.light,
-        ),
-        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-        cardTheme: CardThemeData(
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: Colors.grey.shade200),
-          ),
-        ),
-        appBarTheme: const AppBarTheme(
-          centerTitle: false,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          backgroundColor: Colors.transparent,
-        ),
+      theme: AppTheme.lightTheme(),
+      darkTheme: AppTheme.darkTheme(),
+      home: LockScreen(
+        isConfigured: widget.isConfigured,
+        onThemeToggle: _toggleTheme,
+        isDarkMode: _themeMode == ThemeMode.dark,
       ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: primaryAccent,
-          secondary: secondaryAccent,
-          brightness: Brightness.dark,
-          surface: const Color(0xFF0F172A),
-        ),
-        scaffoldBackgroundColor: const Color(0xFF0F172A),
-        cardTheme: CardThemeData(
-          elevation: 0,
-          color: const Color(0xFF1E293B),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: Colors.white.withAlpha(18)),
-          ),
-        ),
-        navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: const Color(0xFF1E293B),
-          indicatorColor: primaryAccent.withAlpha(50),
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        ),
-        appBarTheme: const AppBarTheme(
-          centerTitle: false,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          backgroundColor: Color(0xFF0F172A),
-        ),
-      ),
-      home: LockScreen(isConfigured: widget.isConfigured),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/vault_item.dart';
 import '../services/storage_service.dart';
+import '../theme/app_theme.dart';
 import 'lock_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -19,6 +20,8 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  late bool _isDarkMode = widget.isDarkMode;
+
   void _changePinDialog() {
     final oldPinCtrl = TextEditingController();
     final newPinCtrl = TextEditingController();
@@ -108,6 +111,92 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  void _configureValuationApisDialog() {
+    final storage = StorageService.instance;
+    final rentcastCtrl = TextEditingController(text: storage.rentcastApiKey);
+    final marketcheckCtrl = TextEditingController(text: storage.marketcheckApiKey);
+    final zipCtrl = TextEditingController(text: storage.defaultZipCode);
+    bool obscureKeys = true;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Live Valuation APIs'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Stored locally in your encrypted vault. Used only when fetching live property (RentCast) and vehicle (MarketCheck) market values.',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: rentcastCtrl,
+                  obscureText: obscureKeys,
+                  decoration: InputDecoration(
+                    labelText: 'RentCast API Key (Homes)',
+                    hintText: 'app.rentcast.io',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: Icon(obscureKeys ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                      onPressed: () => setDialogState(() => obscureKeys = !obscureKeys),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: marketcheckCtrl,
+                  obscureText: obscureKeys,
+                  decoration: const InputDecoration(
+                    labelText: 'MarketCheck API Key (Vehicles)',
+                    hintText: 'marketcheck.com',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: zipCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Default ZIP Code (Optional, for Vehicle Pricing)',
+                    hintText: 'e.g. 78704',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () async {
+                await StorageService.instance.updateValuationApiKeys(
+                  rentcastKey: rentcastCtrl.text,
+                  marketcheckKey: marketcheckCtrl.text,
+                  defaultZip: zipCtrl.text,
+                );
+                if (ctx.mounted) Navigator.of(ctx).pop();
+                if (mounted) {
+                  setState(() {});
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('✓ Valuation API keys saved to encrypted vault!'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              },
+              child: const Text('Save Keys'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -120,7 +209,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(
         title: const Text('Vault Settings'),
       ),
-      body: ListView(
+      body: ResponsiveContent(
+        child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           // Vault Stats Card
@@ -193,7 +283,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ListTile(
                   leading: const Icon(Icons.cleaning_services_rounded, color: Colors.redAccent),
                   title: const Text('Clear All Data & Start Fresh'),
-                  subtitle: const Text('Remove all sample/dummy items and start empty'),
+                  subtitle: const Text('Erase all vault records and reset to an empty vault'),
                   onTap: () async {
                     final confirm = await showDialog<bool>(
                       context: context,
@@ -221,38 +311,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     }
                   },
                 ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.auto_awesome_rounded, color: Colors.amber),
-                  title: const Text('Load Sample Family Data'),
-                  subtitle: const Text('Populate demo items to explore app features'),
-                  onTap: () async {
-                    await StorageService.instance.loadSampleData();
-                    if (mounted) {
-                      setState(() {});
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Sample data loaded!'), behavior: SnackBarBehavior.floating),
-                      );
-                    }
-                  },
-                ),
               ],
             ),
           ),
           const SizedBox(height: 20),
 
-          // Appearance
-          Text('Preferences', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
+          // Appearance & Integrations
+          Text('Preferences & Live APIs', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
           const SizedBox(height: 8),
           Card(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Column(
               children: [
+                ListTile(
+                  leading: const Icon(Icons.auto_graph_rounded, color: Colors.teal),
+                  title: const Text('Live Valuation APIs (RentCast / MarketCheck)'),
+                  subtitle: Text(
+                    StorageService.instance.rentcastApiKey.isNotEmpty || StorageService.instance.marketcheckApiKey.isNotEmpty
+                        ? 'Configured: ${[
+                            if (StorageService.instance.rentcastApiKey.isNotEmpty) 'RentCast',
+                            if (StorageService.instance.marketcheckApiKey.isNotEmpty) 'MarketCheck',
+                          ].join(' & ')}'
+                        : 'Optional: Add API keys for live home & vehicle pricing',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: _configureValuationApisDialog,
+                ),
+                const Divider(height: 1),
                 SwitchListTile(
-                  secondary: Icon(widget.isDarkMode ? Icons.dark_mode_outlined : Icons.light_mode_outlined),
+                  secondary: Icon(_isDarkMode ? Icons.dark_mode_outlined : Icons.light_mode_outlined),
                   title: const Text('Dark Mode'),
-                  value: widget.isDarkMode,
-                  onChanged: (val) => widget.onThemeToggle(),
+                  value: _isDarkMode,
+                  onChanged: (val) {
+                    setState(() => _isDarkMode = val);
+                    widget.onThemeToggle();
+                  },
                 ),
               ],
             ),
@@ -275,6 +368,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 20),
         ],
+      ),
       ),
     );
   }

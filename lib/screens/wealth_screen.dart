@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../models/wealth_account.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
+import '../theme/app_theme.dart';
 
 class WealthScreen extends StatefulWidget {
   const WealthScreen({super.key});
@@ -289,13 +290,19 @@ class _WealthScreenState extends State<WealthScreen> {
   Future<void> _refreshSyncRates() async {
     setState(() => _isSyncing = true);
     final rates = await ApiService.instance.fetchExchangeRates(base: 'USD');
-    StorageService.instance.updateExchangeRates(rates);
+    if (rates != null && rates.isNotEmpty) {
+      await StorageService.instance.updateExchangeRates(rates);
+    }
     if (mounted) {
       setState(() => _isSyncing = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('✓ Live FX rates synced (${rates.length} currencies)!'),
-          backgroundColor: Colors.green,
+          content: Text(
+            rates != null && rates.isNotEmpty
+                ? '✓ Live FX rates synced (${rates.length} currencies)!'
+                : 'Could not reach live FX server. Check your internet connection.',
+          ),
+          backgroundColor: rates != null && rates.isNotEmpty ? Colors.green : Colors.redAccent,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -334,7 +341,8 @@ class _WealthScreenState extends State<WealthScreen> {
           ),
         ],
       ),
-      body: ListView(
+      body: ResponsiveContent(
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
         children: [
           Container(
@@ -515,6 +523,7 @@ class _WealthScreenState extends State<WealthScreen> {
               );
             }),
         ],
+      ),
       ),
     );
   }

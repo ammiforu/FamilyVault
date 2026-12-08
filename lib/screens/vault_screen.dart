@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/vault_item.dart';
 import '../services/storage_service.dart';
+import '../theme/app_theme.dart';
 import 'item_detail_screen.dart';
 
 class VaultScreen extends StatefulWidget {
@@ -146,7 +147,8 @@ class _VaultScreenState extends State<VaultScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: ResponsiveContent(
+        child: Column(
         children: [
           // Search Bar
           Padding(
@@ -389,6 +391,7 @@ class _VaultScreenState extends State<VaultScreen> {
                   ),
           ),
         ],
+      ),
       ),
     );
   }

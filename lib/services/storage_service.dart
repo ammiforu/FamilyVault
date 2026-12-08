@@ -36,8 +36,10 @@ class StorageService {
   List<HealthRecord> _healthRecords = [];
   List<HomeMaintenanceTask> _maintenanceTasks = [];
   String _activeMemberId = '';
-  bool _isSampleData = true;
   Map<String, double> _exchangeRates = {'USD': 1.0};
+  String _rentcastApiKey = '';
+  String _marketcheckApiKey = '';
+  String _defaultZipCode = '';
 
   String _currentSessionPin = '';
 
@@ -52,12 +54,26 @@ class StorageService {
   List<HealthRecord> get healthRecords => List.unmodifiable(_healthRecords);
   List<HomeMaintenanceTask> get maintenanceTasks => List.unmodifiable(_maintenanceTasks);
   String get activeMemberId => _activeMemberId;
-  bool get isSampleData => _isSampleData;
   Map<String, double> get exchangeRates => _exchangeRates;
+  String get rentcastApiKey => _rentcastApiKey;
+  String get marketcheckApiKey => _marketcheckApiKey;
+  String get defaultZipCode => _defaultZipCode;
 
-  void updateExchangeRates(Map<String, double> rates) {
+  Future<void> updateValuationApiKeys({
+    required String rentcastKey,
+    required String marketcheckKey,
+    required String defaultZip,
+  }) async {
+    _rentcastApiKey = rentcastKey.trim();
+    _marketcheckApiKey = marketcheckKey.trim();
+    _defaultZipCode = defaultZip.trim();
+    await saveVaultBundle();
+  }
+
+  Future<void> updateExchangeRates(Map<String, double> rates) async {
     if (rates.isNotEmpty) {
       _exchangeRates = rates;
+      await saveVaultBundle();
     }
   }
 
@@ -69,6 +85,10 @@ class StorageService {
   }
 
   Future<void> clearAllDataAndStartFresh() async {
+    await _initEmptyVault();
+  }
+
+  Future<void> _initEmptyVault() async {
     _items = [];
     _wealthAccounts = [];
     _vehicles = [];
@@ -88,13 +108,7 @@ class StorageService {
       ),
     ];
     _activeMemberId = 'member_primary';
-    _isSampleData = false;
     await saveVaultBundle();
-  }
-
-  Future<void> loadSampleData() async {
-    _isSampleData = true;
-    await _seedDefaultDemoData();
   }
 
   List<({String title, String subtitle, bool isUrgent, int tabIndex})> getUpcomingAlerts() {
@@ -291,8 +305,11 @@ class StorageService {
     await prefs.setBool(_keyHasSetup, true);
     _currentSessionPin = newPin;
 
-    if (_items.isEmpty && _wealthAccounts.isEmpty) {
-      await _seedDefaultDemoData();
+    if (_members.isEmpty) {
+      await _initEmptyVault();
+    } else {
+      // Re-encrypt existing vault bundle with the new PIN
+      await saveVaultBundle();
     }
   }
 
@@ -350,20 +367,20 @@ class StorageService {
       } else {
         final file = await _getLocalBundleFile();
         if (!await file.exists()) {
-          await _seedDefaultDemoData();
+          await _initEmptyVault();
           return;
         }
         encryptedContent = await file.readAsString();
       }
 
       if (encryptedContent.trim().isEmpty) {
-        await _seedDefaultDemoData();
+        await _initEmptyVault();
         return;
       }
 
       final plainJson = EncryptionService.decryptPayload(encryptedContent, _currentSessionPin);
       if (plainJson.isEmpty) {
-        await _seedDefaultDemoData();
+        await _initEmptyVault();
         return;
       }
 
@@ -411,14 +428,20 @@ class StorageService {
           [];
 
       _activeMemberId = data['activeMemberId'] as String? ?? (_members.isNotEmpty ? _members.first.id : '');
-      _isSampleData = data['isSampleData'] as bool? ?? false;
+      _rentcastApiKey = data['rentcastApiKey'] as String? ?? '';
+      _marketcheckApiKey = data['marketcheckApiKey'] as String? ?? '';
+      _defaultZipCode = data['defaultZipCode'] as String? ?? '';
+      final savedRates = data['exchangeRates'] as Map<String, dynamic>?;
+      if (savedRates != null && savedRates.isNotEmpty) {
+        _exchangeRates = savedRates.map((k, v) => MapEntry(k, (v as num).toDouble()));
+      }
 
       if (_members.isEmpty) {
-        await _seedDefaultDemoData();
+        await _initEmptyVault();
       }
     } catch (_) {
       if (_members.isEmpty) {
-        await _seedDefaultDemoData();
+        await _initEmptyVault();
       }
     }
   }
@@ -429,7 +452,10 @@ class StorageService {
         'version': 2,
         'updatedAt': DateTime.now().toIso8601String(),
         'activeMemberId': _activeMemberId,
-        'isSampleData': _isSampleData,
+        'rentcastApiKey': _rentcastApiKey,
+        'marketcheckApiKey': _marketcheckApiKey,
+        'defaultZipCode': _defaultZipCode,
+        'exchangeRates': _exchangeRates,
         'items': _items.map((e) => e.toJson()).toList(),
         'wealthAccounts': _wealthAccounts.map((e) => e.toJson()).toList(),
         'vehicles': _vehicles.map((e) => e.toJson()).toList(),
@@ -713,7 +739,7 @@ class StorageService {
           ));
           count++;
         } else if (firstCol.contains('VEHICLE') || type.toLowerCase().contains('car') || type.toLowerCase().contains('vehicle')) {
-          final price = double.tryParse(val.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 15000.0;
+          final price = double.tryParse(val.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
           _vehicles.add(Vehicle(
             id: uuid.v4(),
             nickname: title,
@@ -726,7 +752,7 @@ class StorageService {
           ));
           count++;
         } else if (firstCol.contains('PROPERTY') || type.toLowerCase().contains('home') || type.toLowerCase().contains('land')) {
-          final price = double.tryParse(val.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 300000.0;
+          final price = double.tryParse(val.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
           _properties.add(PropertyAsset(
             id: uuid.v4(),
             title: title,
@@ -738,7 +764,7 @@ class StorageService {
           ));
           count++;
         } else if (firstCol.contains('WARRANTY') || type.toLowerCase().contains('receipt') || type.toLowerCase().contains('electronics')) {
-          final price = double.tryParse(val.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 199.0;
+          final price = double.tryParse(val.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
           _warranties.add(WarrantyReceipt(
             id: uuid.v4(),
             itemName: title,
@@ -879,363 +905,5 @@ class StorageService {
     } catch (_) {
       return false;
     }
-  }
-
-  // SEED COMPREHENSIVE REALISTIC FAMILY DATA
-  Future<void> _seedDefaultDemoData() async {
-    const uuid = Uuid();
-
-    // 1. Members
-    _members = [
-      FamilyMember(id: 'member_dad', name: 'Robert (Dad)', role: 'Head of Family', colorValue: 0xFF1976D2, isCurrentUser: true, email: 'robert@family.org', phone: '+1 (555) 234-5678'),
-      FamilyMember(id: 'member_mom', name: 'Sarah (Mom)', role: 'Parent', colorValue: 0xFFE91E63, email: 'sarah@family.org', phone: '+1 (555) 234-5679'),
-      FamilyMember(id: 'member_emma', name: 'Emma (Daughter)', role: 'Child', colorValue: 0xFF9C27B0, phone: '+1 (555) 234-9011'),
-      FamilyMember(id: 'member_liam', name: 'Liam (Son)', role: 'Child', colorValue: 0xFF4CAF50),
-    ];
-    _activeMemberId = 'member_dad';
-
-    // 2. Wealth & Bank Accounts
-    _wealthAccounts = [
-      WealthAccount(
-        id: uuid.v4(),
-        institution: 'Chase Bank',
-        accountType: AccountType.checking,
-        accountName: 'Joint Household Checking',
-        maskedNumber: '•••• 4921',
-        balance: 14250.75,
-        assignedMember: 'Dad & Mom',
-        notes: 'Main bill payments, mortgage auto-pay, direct deposits.',
-      ),
-      WealthAccount(
-        id: uuid.v4(),
-        institution: 'Marcus by Goldman Sachs',
-        accountType: AccountType.savings,
-        accountName: 'High-Yield Emergency Fund (4.4% APY)',
-        maskedNumber: '•••• 8812',
-        balance: 38500.00,
-        assignedMember: 'Entire Family',
-        notes: '6 months of emergency living expenses.',
-      ),
-      WealthAccount(
-        id: uuid.v4(),
-        institution: 'Fidelity Investments',
-        accountType: AccountType.retirement,
-        accountName: 'Dad 401(k) + S&P 500 Index',
-        maskedNumber: '•••• 1044',
-        balance: 184200.00,
-        assignedMember: 'Robert (Dad)',
-        notes: 'Target Date Retirement 2050.',
-      ),
-      WealthAccount(
-        id: uuid.v4(),
-        institution: 'Vanguard Group',
-        accountType: AccountType.investment,
-        accountName: 'Emma & Liam 529 College Savings',
-        maskedNumber: '•••• 7309',
-        balance: 42100.00,
-        assignedMember: 'Emma & Liam',
-        notes: 'Dedicated for university tuition.',
-      ),
-      WealthAccount(
-        id: uuid.v4(),
-        institution: 'Apple Card / Goldman',
-        accountType: AccountType.creditCard,
-        accountName: 'Family Shared Master Card',
-        maskedNumber: '•••• 3920',
-        balance: 1850.30,
-        assignedMember: 'Dad & Mom',
-        notes: 'Paid off in full each billing cycle.',
-      ),
-    ];
-
-    // 3. Vehicles & Maintenance
-    _vehicles = [
-      Vehicle(
-        id: uuid.v4(),
-        nickname: 'Family Roadtrip SUV',
-        make: 'Toyota',
-        model: 'Highlander Hybrid AWD',
-        year: 2022,
-        licensePlate: '7ABC892',
-        vin: '4T3BKRBH8NU198241',
-        currentMileage: 38450,
-        oilChangeDueMileage: 40000,
-        registrationExpiry: DateTime.now().add(const Duration(days: 24)), // EXPIRES SOON!
-        insuranceCompany: 'GEICO Auto',
-        insurancePolicyNumber: 'POL-992014-CA',
-        insuranceExpiry: DateTime.now().add(const Duration(days: 140)),
-        assignedMember: 'Entire Family',
-        estimatedValue: 34500.0,
-        logs: [
-          MaintenanceLog(
-            id: uuid.v4(),
-            serviceType: 'Synthetic Oil & Filter Change',
-            date: DateTime.now().subtract(const Duration(days: 90)),
-            mileage: 35000,
-            cost: 89.50,
-            serviceCenter: 'Toyota Certified Care',
-            notes: 'Replaced cabin air filter and rotated tires.',
-          ),
-        ],
-      ),
-      Vehicle(
-        id: uuid.v4(),
-        nickname: 'Dad\'s Commuter EV',
-        make: 'Tesla',
-        model: 'Model Y Long Range',
-        year: 2023,
-        licensePlate: '9XYZ104',
-        vin: '7SAYGDEE9PF190342',
-        currentMileage: 21800,
-        oilChangeDueMileage: 0, // EV
-        registrationExpiry: DateTime.now().add(const Duration(days: 210)),
-        insuranceCompany: 'GEICO Auto',
-        insurancePolicyNumber: 'POL-992014-CA',
-        insuranceExpiry: DateTime.now().add(const Duration(days: 140)),
-        assignedMember: 'Robert (Dad)',
-        estimatedValue: 38000.0,
-        logs: [
-          MaintenanceLog(
-            id: uuid.v4(),
-            serviceType: 'Tire Rotation & Brake Inspection',
-            date: DateTime.now().subtract(const Duration(days: 45)),
-            mileage: 20000,
-            cost: 45.00,
-            serviceCenter: 'Tesla Service Center',
-          ),
-        ],
-      ),
-    ];
-
-    // 4. Properties & Real Estate (with map coordinates)
-    _properties = [
-      PropertyAsset(
-        id: uuid.v4(),
-        title: 'Family Primary Residence',
-        propertyType: 'Single Family Residence',
-        fullAddress: '2418 Willow Creek Dr, Austin, TX 78704',
-        latitude: 30.2450,
-        longitude: -97.7550,
-        purchasePrice: 420000.0,
-        estimatedMarketValue: 615000.0,
-        mortgageRemaining: 285000.0,
-        parcelNumber: 'TX-TRAVIS-041928',
-        propertyTaxDueDate: DateTime.now().add(const Duration(days: 65)),
-        assignedMember: 'Robert & Sarah',
-        notes: '4 Beds, 3 Baths, 2,800 sq ft. Roof replaced in 2024. Deeds in safe deposit box.',
-      ),
-      PropertyAsset(
-        id: uuid.v4(),
-        title: 'Hill Country Land & Cabin',
-        propertyType: 'Recreational Land (5 Acres)',
-        fullAddress: '109 Lakeshore Blvd, Lake Travis, TX 78645',
-        latitude: 30.4180,
-        longitude: -97.9820,
-        purchasePrice: 160000.0,
-        estimatedMarketValue: 245000.0,
-        mortgageRemaining: 45000.0,
-        parcelNumber: 'TX-BURNET-88201',
-        assignedMember: 'Entire Family',
-        notes: 'Includes private boat slip and solar well pump.',
-      ),
-    ];
-
-    // 5. Warranties & Receipts
-    _warranties = [
-      WarrantyReceipt(
-        id: uuid.v4(),
-        itemName: 'LG 28 cu. ft. Smart French Door Refrigerator',
-        category: 'Appliances',
-        storeMerchant: 'The Home Depot',
-        purchaseDate: DateTime.now().subtract(const Duration(days: 300)),
-        price: 2499.00,
-        warrantyPeriodMonths: 24, // Active!
-        serialNumber: 'LG-REF-8941092',
-        receiptNumber: 'HD-99402194',
-        assignedMember: 'Entire Family',
-        notes: 'Includes 5-year compressor manufacturer warranty.',
-      ),
-      WarrantyReceipt(
-        id: uuid.v4(),
-        itemName: 'Samsung 65" OLED 4K Smart TV',
-        category: 'Electronics',
-        storeMerchant: 'Best Buy',
-        purchaseDate: DateTime.now().subtract(const Duration(days: 180)),
-        price: 1799.99,
-        warrantyPeriodMonths: 24, // Geek Squad Protection
-        serialNumber: 'SAM-QN65S90C-1029',
-        receiptNumber: 'BBY-01-94821',
-        assignedMember: 'Living Room',
-        notes: 'Covers burn-in and screen replacement.',
-      ),
-      WarrantyReceipt(
-        id: uuid.v4(),
-        itemName: 'MacBook Pro 16" M3 Max',
-        category: 'Electronics',
-        storeMerchant: 'Apple Store',
-        purchaseDate: DateTime.now().subtract(const Duration(days: 120)),
-        price: 3499.00,
-        warrantyPeriodMonths: 36, // AppleCare+
-        serialNumber: 'C02ZF09PMD6V',
-        assignedMember: 'Robert (Dad)',
-        notes: 'AppleCare+ expires in 2+ years. Covers accidental damage.',
-      ),
-    ];
-
-    // 6. Passports, Wills & Vital Documents
-    _items = [
-      VaultItem(
-        id: uuid.v4(),
-        title: 'Dad\'s US Passport & Global Entry',
-        category: VaultCategory.document,
-        username: 'Passport #: P98302184 | PASSID: 984029104',
-        password: 'Place of Birth: Ohio, USA',
-        url: 'National Passport Center',
-        assignedMember: 'Robert (Dad)',
-        expiryDate: '08/2031',
-        notes: 'Book stored in safe deposit box #214. Digital scan backed up.',
-        isFavorite: true,
-      ),
-      VaultItem(
-        id: uuid.v4(),
-        title: 'Mom\'s Schengen Multiple-Entry Visa',
-        category: VaultCategory.document,
-        username: 'Visa #: VSA-883921-FR',
-        password: 'Type: C (Multi-Entry Tourism & Business)',
-        url: 'French Consulate General',
-        assignedMember: 'Sarah (Mom)',
-        expiryDate: '05/2027',
-        notes: 'Allows up to 90 days stay in any 180-day period.',
-        isFavorite: true,
-      ),
-      VaultItem(
-        id: uuid.v4(),
-        title: 'Family Living Trust & Last Will',
-        category: VaultCategory.legal,
-        username: 'The Miller Family Revocable Trust dated 2021',
-        password: 'Trustees: Robert & Sarah | Successor Trustee: Uncle David',
-        url: 'Austin Estate Law Partners, PLLC',
-        assignedMember: 'Entire Family',
-        notes: 'Physical executed originals in fireproof safe. Pour-over wills and durable medical powers of attorney attached.',
-        isFavorite: true,
-      ),
-      VaultItem(
-        id: uuid.v4(),
-        title: 'Home Wi-Fi (Family Mesh)',
-        category: VaultCategory.wifi,
-        username: 'FamilyVault_5GHz',
-        password: 'GoldenOak#2026!Key',
-        url: '192.168.1.1',
-        assignedMember: 'Entire Family',
-        notes: 'Main router located in living room.',
-        isFavorite: true,
-      ),
-      VaultItem(
-        id: uuid.v4(),
-        title: 'Emergency Pediatrician (Dr. Miller)',
-        category: VaultCategory.emergency,
-        username: 'Clinic: (555) 392-1084',
-        password: 'Cell: (555) 981-3420',
-        url: 'Children\'s Health Center, Suite 400',
-        assignedMember: 'Kids',
-        notes: 'Blood Type: O+ | Allergy Alert: Penicillin & Peanuts',
-        isFavorite: true,
-      ),
-    ];
-
-    // 7. Insurance, LIC, Agent & Claims
-    _policies = [
-      InsurancePolicy(
-        id: uuid.v4(),
-        type: InsuranceType.lifeLic,
-        provider: 'LIC of India',
-        policyName: 'Jeevan Anand Endowment Plan',
-        policyNumber: 'LIC-884029174',
-        insuredMember: 'Robert (Dad)',
-        nomineeName: 'Sarah (Mom) - 100%',
-        coverageAmount: 250000,
-        premiumAmount: 1450,
-        premiumFrequency: 'Annual',
-        nextPremiumDueDate: DateTime.now().add(const Duration(days: 19)),
-        maturityOrExpiryDate: DateTime(2042, 6, 15),
-        agentName: 'Rajesh Sharma (Senior Advisor)',
-        agentPhone: '+1 (555) 890-4412',
-        agentEmail: 'r.sharma.lic@advisor.com',
-        agentCode: 'LIC-AGT-4920',
-        claimStatus: 'Active Policy',
-        notes: 'Original policy bond kept in safe deposit box #214. Bonus accrued yearly.',
-      ),
-      InsurancePolicy(
-        id: uuid.v4(),
-        type: InsuranceType.health,
-        provider: 'BlueCross BlueShield',
-        policyName: 'Family PPO Gold Health Plan',
-        policyNumber: 'BCBS-49201844',
-        insuredMember: 'Entire Family',
-        nomineeName: 'Sarah (Mom)',
-        coverageAmount: 1000000,
-        premiumAmount: 620,
-        premiumFrequency: 'Monthly',
-        nextPremiumDueDate: DateTime.now().add(const Duration(days: 12)),
-        maturityOrExpiryDate: DateTime(2026, 12, 31),
-        agentName: 'Elena Brooks',
-        agentPhone: '+1 (555) 340-1122',
-        claimStatus: 'Claim Filed',
-        claimReferenceNumber: 'CLM-2026-9931',
-        notes: 'Dental & Vision rider included. Deductible \$1,500.',
-      ),
-    ];
-
-    // 8. Recurring Bills & Subscriptions
-    _bills = [
-      RecurringBill(id: uuid.v4(), name: 'Home Mortgage (Chase)', category: 'Housing', amount: 2450, frequency: 'Monthly', dueDayOfMonth: 1, isAutoPay: true),
-      RecurringBill(id: uuid.v4(), name: 'Fiber Gigabit Internet', category: 'Utilities', amount: 79.99, frequency: 'Monthly', dueDayOfMonth: 15, isAutoPay: true),
-      RecurringBill(id: uuid.v4(), name: 'Electricity & Gas', category: 'Utilities', amount: 185.00, frequency: 'Monthly', dueDayOfMonth: 22, isAutoPay: false),
-      RecurringBill(id: uuid.v4(), name: 'Netflix 4K Ultra HD', category: 'Subscriptions', amount: 22.99, frequency: 'Monthly', dueDayOfMonth: 8, isAutoPay: true),
-    ];
-
-    // 9. Family Health & Immunization Records
-    _healthRecords = [
-      HealthRecord(
-        id: uuid.v4(),
-        memberName: 'Robert (Dad)',
-        bloodGroup: 'O+',
-        allergies: 'None',
-        medications: 'Vitamin D3 2000IU',
-        primaryDoctor: 'Dr. Alan Grant',
-        doctorPhone: '+1 (555) 392-1084',
-        immunizations: 'Tetanus (2024), Flu Shot (Oct 2026)',
-      ),
-      HealthRecord(
-        id: uuid.v4(),
-        memberName: 'Emma (Daughter)',
-        bloodGroup: 'A+',
-        allergies: 'Penicillin, Peanuts',
-        medications: 'EpiPen Jr (carry in backpack)',
-        primaryDoctor: 'Dr. Miller (Pediatrician)',
-        doctorPhone: '+1 (555) 981-3420',
-        immunizations: 'MMR, DTaP, Varicella (Up to date)',
-      ),
-    ];
-
-    // 10. Home Maintenance Schedule
-    _maintenanceTasks = [
-      HomeMaintenanceTask(
-        id: uuid.v4(),
-        taskName: 'Replace HVAC Air Filters (MERV 11)',
-        area: 'HVAC',
-        intervalMonths: 3,
-        lastCompletedDate: DateTime.now().subtract(const Duration(days: 85)),
-      ),
-      HomeMaintenanceTask(
-        id: uuid.v4(),
-        taskName: 'Test Smoke & CO2 Detector Batteries',
-        area: 'Safety',
-        intervalMonths: 6,
-        lastCompletedDate: DateTime.now().subtract(const Duration(days: 120)),
-      ),
-    ];
-
-    await saveVaultBundle();
   }
 }

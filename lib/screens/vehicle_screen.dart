@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../models/vehicle.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
+import '../theme/app_theme.dart';
 
 class VehicleScreen extends StatefulWidget {
   const VehicleScreen({super.key});
@@ -29,8 +30,10 @@ class VehicleScreen extends StatefulWidget {
     List<String> availableModels = [];
     bool isDecodingVin = false;
     bool isFetchingModels = false;
+    bool isFetchingLiveValue = false;
     bool userEditedPrice = isEdit;
     String decodedBodyClass = '';
+    DateTime? lastValuationUpdated = vehicle?.lastValuationUpdated;
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -38,6 +41,47 @@ class VehicleScreen extends StatefulWidget {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
+          Future<void> fetchLiveVehicleValue() async {
+            final key = StorageService.instance.marketcheckApiKey;
+            if (key.isEmpty) {
+              ScaffoldMessenger.of(ctx).showSnackBar(
+                const SnackBar(
+                  content: Text('Add your MarketCheck API key in More → Vault Security → Live Valuation APIs.'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+              return;
+            }
+            setModalState(() => isFetchingLiveValue = true);
+            final res = await ApiService.instance.fetchMarketCheckVehicleValue(
+              apiKey: key,
+              vin: vinCtrl.text,
+              miles: int.tryParse(mileageCtrl.text),
+              zip: StorageService.instance.defaultZipCode,
+            );
+            if (ctx.mounted) {
+              setModalState(() {
+                isFetchingLiveValue = false;
+                if (res.success) {
+                  valueCtrl.text = res.price.toStringAsFixed(0);
+                  userEditedPrice = true;
+                  lastValuationUpdated = DateTime.now();
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(
+                      content: Text('✓ Live MarketCheck price: \$${res.price.toStringAsFixed(0)}'),
+                      backgroundColor: Colors.green,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                } else {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(content: Text(res.error), behavior: SnackBarBehavior.floating),
+                  );
+                }
+              });
+            }
+          }
+
           void recalculateAutoPrice() {
             if (userEditedPrice) return;
             final make = makeCtrl.text.trim();
@@ -237,7 +281,7 @@ class VehicleScreen extends StatefulWidget {
                           onChanged: (_) => userEditedPrice = true,
                           style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green),
                           decoration: const InputDecoration(
-                            labelText: 'Est. Value (Auto-calculated, editable)',
+                            labelText: 'Est. Value (Rough Estimate, editable)',
                             prefixText: '\$ ',
                             border: OutlineInputBorder(),
                           ),
@@ -245,14 +289,29 @@ class VehicleScreen extends StatefulWidget {
                       ),
                       const SizedBox(width: 8),
                       IconButton.filledTonal(
-                        tooltip: 'Recalculate Market Estimate',
-                        icon: const Icon(Icons.auto_awesome_rounded),
-                        onPressed: () {
-                          setModalState(() {
-                            userEditedPrice = false;
-                            recalculateAutoPrice();
-                          });
-                        },
+                        tooltip: StorageService.instance.marketcheckApiKey.isNotEmpty
+                            ? 'Fetch Live MarketCheck Value'
+                            : 'Calculate Rough Estimate (Add MarketCheck key in Settings for live)',
+                        icon: isFetchingLiveValue
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                            : Icon(
+                                StorageService.instance.marketcheckApiKey.isNotEmpty
+                                    ? Icons.auto_graph_rounded
+                                    : Icons.auto_awesome_rounded,
+                              ),
+                        onPressed: isFetchingLiveValue
+                            ? null
+                            : () {
+                                if (StorageService.instance.marketcheckApiKey.isNotEmpty &&
+                                    vinCtrl.text.trim().length == 17) {
+                                  fetchLiveVehicleValue();
+                                } else {
+                                  setModalState(() {
+                                    userEditedPrice = false;
+                                    recalculateAutoPrice();
+                                  });
+                                }
+                              },
                       ),
                     ],
                   ),
@@ -346,6 +405,7 @@ class VehicleScreen extends StatefulWidget {
                           insurancePolicyNumber: insurancePolicyCtrl.text.trim(),
                           assignedMember: memberCtrl.text.trim().isEmpty ? 'Entire Family' : memberCtrl.text.trim(),
                           estimatedValue: double.tryParse(valueCtrl.text.replaceAll(',', '')) ?? 0.0,
+                          lastValuationUpdated: lastValuationUpdated,
                           logs: vehicle?.logs,
                         );
 
@@ -375,6 +435,54 @@ class VehicleScreen extends StatefulWidget {
 
 class _VehicleScreenState extends State<VehicleScreen> {
   final currencyFormat = NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+  bool _isSyncingValues = false;
+
+  Future<void> _syncAllVehicleValues() async {
+    final key = StorageService.instance.marketcheckApiKey;
+    if (key.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Add your MarketCheck API key in More → Vault Security → Live Valuation APIs.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    final vehicles = StorageService.instance.vehicles;
+    if (vehicles.isEmpty) return;
+
+    setState(() => _isSyncingValues = true);
+    int updatedCount = 0;
+    for (final v in vehicles) {
+      if (v.vin.trim().length != 17) continue;
+      final res = await ApiService.instance.fetchMarketCheckVehicleValue(
+        apiKey: key,
+        vin: v.vin,
+        miles: v.currentMileage,
+        zip: StorageService.instance.defaultZipCode,
+      );
+      if (res.success) {
+        v.estimatedValue = res.price;
+        v.lastValuationUpdated = DateTime.now();
+        await StorageService.instance.updateVehicle(v);
+        updatedCount++;
+      }
+    }
+    if (mounted) {
+      setState(() => _isSyncingValues = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            updatedCount > 0
+                ? '✓ Synced live values for $updatedCount vehicle${updatedCount == 1 ? '' : 's'}!'
+                : 'Could not update vehicle values. Ensure 17-char VINs & API key are set.',
+          ),
+          backgroundColor: updatedCount > 0 ? Colors.green : Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
 
   void _copy(String text, String label) {
     if (text.isEmpty) return;
@@ -470,8 +578,18 @@ class _VehicleScreenState extends State<VehicleScreen> {
             Text('Vehicle Fleet & Maintenance'),
           ],
         ),
+        actions: [
+          IconButton(
+            icon: _isSyncingValues
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.sync_rounded),
+            tooltip: 'Sync Live Vehicle Values (MarketCheck)',
+            onPressed: _isSyncingValues ? null : _syncAllVehicleValues,
+          ),
+        ],
       ),
-      body: ListView(
+      body: ResponsiveContent(
+        child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Row(
@@ -727,6 +845,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
               );
             }),
         ],
+      ),
       ),
     );
   }
