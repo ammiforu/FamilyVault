@@ -14,9 +14,9 @@ An all-in-one, **local-first Family Life & Wealth Operating System** for **Andro
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/03_vault_screen.png" width="240"/> | <img src="docs/screenshots/04_wealth_screen.png" width="240"/> | <img src="docs/screenshots/05_vehicles_screen.png" width="240"/> |
 
-| Properties & Interactive Map | More Tools Hub |
-| :---: | :---: |
-| <img src="docs/screenshots/06_map_properties.png" width="240"/> | <img src="docs/screenshots/07_more_hub.png" width="240"/> |
+| Properties & Interactive Map | More Tools Hub | Desktop / Web Responsive |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/06_map_properties.png" width="240"/> | <img src="docs/screenshots/07_more_hub.png" width="240"/> | <img src="docs/screenshots/09_desktop_dashboard.png" width="320"/> |
 
 ---
 
