@@ -15,8 +15,12 @@ class SupabaseConfig {
   /// Safe to call more than once; does nothing when not configured.
   static Future<void> ensureInitialized() async {
     if (!isSet || _initialized) return;
-    await Supabase.initialize(url: url, anonKey: anonKey);
-    _initialized = true;
+    try {
+      await Supabase.initialize(url: url, anonKey: anonKey);
+      _initialized = true;
+    } catch (_) {
+      // Never block app start on the sync server; the sharing screen retries.
+    }
   }
 }
 
@@ -24,7 +28,7 @@ class SupabaseSharingBackend implements SharingBackend {
   SupabaseClient get _db => Supabase.instance.client;
 
   @override
-  bool get isConfigured => SupabaseConfig.isSet;
+  bool get isConfigured => SupabaseConfig.isSet && SupabaseConfig._initialized;
 
   @override
   BackendUser? get currentUser {

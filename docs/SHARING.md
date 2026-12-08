@@ -25,20 +25,36 @@ Database: `supabase/migrations/20261208000000_family_sharing.sql`.
 
 ## Setting up Supabase
 
-1. Create a project at supabase.com (the free tier is enough).
-2. Run the migration: either paste the SQL file into the SQL editor, or
-   `supabase link --project-ref <ref> && supabase db push`.
-3. Authentication > Providers > Email: keep it on. Under Email Templates >
-   Magic Link, include `{{ .Token }}` so the email carries a 6-digit code.
-4. Build the app with your project's URL and anon key:
+Works with supabase.com or a self-hosted Supabase.
 
-   ```
-   flutter run --dart-define=SUPABASE_URL=https://<ref>.supabase.co \
-               --dart-define=SUPABASE_ANON_KEY=<anon key>
-   ```
+1. Apply the migration `supabase/migrations/20261208000000_family_sharing.sql`
+   (SQL editor in Studio, `supabase db push`, or `psql` into the database).
+2. Email sign-in must send a **6-digit code**, not only a link. On supabase.com,
+   edit Authentication > Email Templates (Magic Link and Confirm signup) to
+   include `{{ .Token }}`. Self-hosted: point `GOTRUE_MAILER_TEMPLATES_MAGIC_LINK`
+   and `GOTRUE_MAILER_TEMPLATES_CONFIRMATION` at HTML templates that include
+   `{{ .Token }}`, and set `GOTRUE_MAILER_OTP_LENGTH=6`.
+3. Copy `config/supabase.example.json` to `config/supabase.local.json` and fill
+   in the URL and anon key. That file is git-ignored. The anon key is meant for
+   apps; never put the service role key or database password in it.
+4. Run the app with it:
+   * Windows: `.\scripts\run_with_supabase.ps1` (desktop),
+     `-Device <id>` for a phone from `flutter devices`, or `-Apk` for a release APK.
+   * macOS/Linux: `scripts/run_with_supabase.sh -d <device>`.
+   * Or directly: `flutter run --dart-define-from-file=config/supabase.local.json`.
 
-   Without these, the Family Sharing screen just says sharing isn't set up and
+   Without a config, the Family Sharing screen says sharing isn't set up and
    the rest of the app works as before.
+
+### Home-network server over plain HTTP
+
+The self-hosted server at `http://192.168.8.141:8001` has no HTTPS, so the
+builds allow cleartext HTTP to that address only: Android via
+`res/xml/network_security_config.xml`, iOS/macOS via `NSAllowsLocalNetworking`.
+Phones must be on the home Wi-Fi to sync. Records stay end-to-end encrypted,
+but sign-in codes and session tokens cross the Wi-Fi unencrypted; put the
+server behind HTTPS (for example Caddy, or Tailscale for access away from home)
+before relying on it, and drop the cleartext exception then.
 
 ## Using it
 
