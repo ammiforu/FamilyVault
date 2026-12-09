@@ -1,91 +1,122 @@
-# FamilyVault OS 🛡️
+# FamilyVault
 
-An all-in-one, **local-first Family Life & Wealth Operating System** for **Android**, **iOS**, and **Web/Desktop**. Manage your family's net worth, bank accounts, real estate with interactive map pinning, vehicle maintenance, life insurance/LIC & claims, receipts & warranties, vital documents, recurring bills, and Google Sheets sync—all encrypted on your device with **zero mock data, zero third-party tracking, and zero hardcoded API keys**.
+A private, encrypted vault for a family's important records: homes and land, documents and logins, money, insurance, vehicles, receipts, bills and health. You can share records with family members end to end encrypted, and a dead man's switch can hand chosen records to people you trust if you stop checking in.
 
----
-
-## 📸 App Screenshots & Design
-
-| Lock & PIN Setup | Home Command Center | Quick Add Launcher |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/01_lock_screen.png" width="240"/> | <img src="docs/screenshots/02_home_dashboard.png" width="240"/> | <img src="docs/screenshots/08_quick_add_sheet.png" width="240"/> |
-
-| Vault & Vital Docs | Family Wealth & Net Worth | Vehicles & Maintenance |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/03_vault_screen.png" width="240"/> | <img src="docs/screenshots/04_wealth_screen.png" width="240"/> | <img src="docs/screenshots/05_vehicles_screen.png" width="240"/> |
-
-| Properties & Interactive Map | More Tools Hub | Desktop / Web Responsive |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/06_map_properties.png" width="240"/> | <img src="docs/screenshots/07_more_hub.png" width="240"/> | <img src="docs/screenshots/09_desktop_dashboard.png" width="320"/> |
+**Platform:** Android first. The web build is used for testing. iOS, desktop and macOS targets exist in the Flutter project but are not supported yet.
 
 ---
 
-## ✨ Core Features
+## Screenshots
 
-### 1. 💰 Family Wealth & Net Worth Dashboard
-- **Net Worth & Asset Allocation**: Live Assets vs. Debts breakdown across Checking, High-Yield Savings, 401(k)/IRA, Stocks, Credit Cards, Real Estate Equity, and Vehicles.
-- **2-Tap Bank Entry**: 1-tap popular bank chips (Chase, BofA, Wells Fargo, Fidelity, Vanguard, HDFC, ICICI, SBI, etc.) + multi-currency support (`USD`, `EUR`, `GBP`, `INR`, `CAD`, `AUD`) with live FX rate sync.
+The app was redesigned as a "ledger": paper, ink and a single wax-seal accent, in light and dark.
 
-### 2. 🏡 Real Estate, Land & Interactive Map Pinning
-- **Live Address Autocomplete**: Instant residential address lookup powered by ArcGIS World Geocoder, Komoot Photon & OpenStreetMap.
-- **Interactive In-App Map**: View all pinned properties on OpenStreetMap, tap anywhere to drop a pin & reverse-geocode, auto-detect building footprint **Sq Ft** via Overpass, and launch 1-tap Zillow lookup or turn-by-turn navigation.
-- **Live Home Valuations (RentCast AVM)**: Optional RentCast API key (stored locally in your encrypted vault) to auto-fetch and sync live property market values.
+| Ledger (home), light | Vault index, light |
+| :---: | :---: |
+| <img src="docs/screenshots/ledger/s1-ledger-light.png" width="280"/> | <img src="docs/screenshots/ledger/s3-vault-light.png" width="280"/> |
 
-### 3. 🛡️ Life Insurance, LIC, Agent & Claims Hub
-- Track **Life Insurance / LIC**, Health, Auto, and Home policies with Policy #, Coverage (Sum Assured), Premium cycle, **Nominee / Beneficiary**, and **Agent Details** (1-tap call).
-- Attach **Policy/LIC Bond** and **Claim Document** photos and track Claim Reference # and Status (`Active Policy`, `Claim Filed`, `Under Review`, `Settled`).
-
-### 4. 🚗 Vehicle Fleet, VIN Decoder & Live Market Pricing
-- **Free NHTSA VIN Decoder**: Paste a 17-character VIN to auto-fill Year, Make, and Model, or pick from live Make/Year model suggestions.
-- **Live MarketCheck Pricing + Offline Estimator**: Optional MarketCheck API key for live VIN + mileage market pricing, with a local depreciation estimator fallback when offline/keyless. Tracks Oil Change mileage, Registration expiry alerts, Insurance, and Service Logs.
-
-### 5. 🧾 Receipts & Warranties + 🩺 Health + 🔄 Bills + 🛠️ Home Care + ⏳ Expiry Timeline
-- **Receipts & Warranties**: Scan/attach receipt photos, track serial numbers, and view warranty expiration countdowns.
-- **Recurring Bills & Subscriptions**: Monthly burn rate, annual total, due day, and Auto-Pay status.
-- **Family Health & Vaccines**: Blood groups, allergy alerts, medications, immunizations, and doctor contacts.
-- **Home Care Schedule**: HVAC filters, smoke detector batteries, and seasonal maintenance with 1-tap "Done" reset.
-- **Unified Expiry Timeline**: All upcoming renewals & expiries across the family sorted soonest-first.
-- **Google Sheets Integration**: Interactive Spreadsheet Grid View + direct Google Sheets URL fetch + smart CSV import/export.
+| Dead man's switch, dark | Desktop / web, dark |
+| :---: | :---: |
+| <img src="docs/screenshots/ledger/s4-switch-dark.png" width="280"/> | <img src="docs/screenshots/ledger/s6-desktop-dark.png" width="420"/> |
 
 ---
 
-## 🔒 Privacy, Security & Architecture
+## Where your data lives
 
-- **100% Local-First & Genuine Data**: Starts with a clean, empty vault (no pre-loaded sample/mock data). All family records and optional API keys are encrypted locally with **AES-256-GCM**. A random vault key is protected by your passphrase through **Argon2id** (19 MiB, 2 passes), and repeated wrong passphrases trigger an escalating lockout (30 s doubling up to 1 hour after 5 misses). Vaults from older versions that used a 4–6 digit PIN are upgraded on first unlock.
-- **Responsive Light & Dark UI**: Adaptive sidebar navigation & 2-column dashboard on desktop/web browsers (`>= 840px`), and bottom navigation on mobile, in both **Matte Obsidian Dark** and **Warm Ivory Light** themes.
-- **Zero Hardcoded Secrets**: Core external integrations use public, keyless APIs (with optional user-supplied keys in Settings for live valuations):
-  - *Address Geocoding*: ArcGIS World Geocoder / Komoot Photon / OpenStreetMap Nominatim
-  - *Map Tiles & Building Sq Ft*: OpenStreetMap & Overpass API
-  - *VIN & Vehicle Models*: US Gov NHTSA vPIC API (`vpic.nhtsa.dot.gov`)
-  - *Live Currency FX*: Open Exchange Rates (`open.er-api.com`)
-  - *Live Home & Vehicle Valuations (Optional)*: RentCast AVM (`api.rentcast.io`) & MarketCheck (`api.marketcheck.com`) using your own locally-encrypted API keys
-- **Your Own Cloud Backup**: Export an AES-256-GCM encrypted `.fvbackup` file (all records plus attached document and receipt photos), protected by a backup password, and keep it in your Google Drive, iCloud, or local storage. Restore it on any device with just that password.
+- **Your vault stays on your device.** Every record is stored encrypted on the phone (or in the browser for the web build). There is no FamilyVault cloud and no account is needed to use the vault.
+- **Sharing and the dead man's switch are optional.** When you turn them on, the app talks to a Supabase server that *you* host. It only ever uploads records that are already encrypted on your device, so the server stores ciphertext it cannot read.
+- **What the server does see:** the email addresses you sign in and invite with, who is in your family, who a record is shared with, a record's type, and when you last checked in. It never sees record contents or your passphrases.
+- **Some lookups use public web services.** Address search, map tiles, VIN decoding, exchange rates and the optional valuations send the address, VIN or currency you look up to those services (listed below). Nothing else from the vault is sent.
+- **Known gap:** photos you attach (documents, receipts, policies) are kept on the device as normal files and are not yet encrypted there. They *are* encrypted inside `.fvbackup` backups.
 
 ---
 
-## 📱 Build & Install
+## Features
 
-### Android (APK)
+### Security
+- **Real encryption.** Records are encrypted with **AES-256-GCM** under a random vault key. That key is protected by your passphrase through **Argon2id** (19 MiB, 2 passes).
+- **Passphrase lock with lockout.** After 5 wrong passphrases the app waits 30 seconds, doubling each time up to 1 hour.
+- **Upgrade from old PIN vaults.** Vaults from older versions that used a 4–6 digit PIN are re-encrypted on first unlock.
+- **Encrypted backups.** Export a `.fvbackup` file holding all records *and* attached photos, encrypted with AES-256-GCM under a separate backup password. Keep it in Google Drive or anywhere you like, and restore it on any device with that password.
+- **Starts empty.** No sample data, no tracking, no API keys in the code.
+
+### What you can keep in the vault
+- **Documents & logins:** IDs, deeds, legal papers, passwords, cards, Wi-Fi, notes and emergency info, with photo attachments.
+- **Homes & land:** address search with autocomplete, an interactive OpenStreetMap map where you can drop a pin, building size lookup, tax dates, a one-tap Zillow lookup, and optional live values from RentCast.
+- **Money:** bank, investment, retirement and loan accounts with a net worth view, assets vs. debts, multiple currencies with live exchange rates, and a privacy toggle that hides the totals.
+- **Policies:** life insurance / LIC, health, auto and home, with nominee or beneficiary, agent contact, premium cycle, policy and claim photos, and claim status.
+- **Vehicles:** free VIN decoding (NHTSA), registration and insurance dates, oil change and service logs, and optional live market prices from MarketCheck with an offline estimate as fallback.
+- **Receipts & warranties:** receipt photos, serial numbers and warranty countdowns.
+- **Bills:** recurring bills and subscriptions with due days, auto-pay status, and monthly and yearly totals.
+- **Health:** blood groups, allergies, medications, vaccines and doctors for each family member.
+- **Home upkeep:** recurring tasks like filters and smoke alarm batteries, with one-tap "done".
+- **Emergency card:** who to call and key medical alerts, one tap to copy.
+
+### Tools
+- **Everything that expires:** one timeline of renewals and expiries across the vault, soonest first.
+- **Import from a sheet:** pull rows from a Google Sheets link or paste CSV, and export the vault as CSV for Sheets or Excel.
+- **Password generator** for strong random passwords.
+- **Profiles on this device:** switch whose view you see. This is local only. For real sharing, use Family below.
+
+### Family sharing (optional)
+- Sign in with an emailed 6-digit code, create a family and invite people by email.
+- Each person gets their own key pair (X25519). Their private key is backed up under a separate **sharing passphrase**, so it can be restored on a new phone.
+- Shared records are encrypted with AES-256-GCM, and the record key is sealed separately for each person you share with. The server stores only ciphertext.
+- Share documents & logins and properties today. Shared records appear read-only under "Shared with me".
+- Details: [docs/SHARING.md](docs/SHARING.md).
+
+### Dead man's switch (optional)
+- Check in regularly by pressing the wax seal. The defaults are every **30 days**, with reminders **3 days and 1 day** before, then a **7-day grace period** with daily reminders. You can change the check-in interval (7 to 180 days) and the grace period (1 to 30 days).
+- Choose who receives what. The app seals a separate encrypted package for each recipient and stores it on your server ahead of time.
+- If you miss the check-in and the grace period, a scheduled job on your server releases each package to its recipient, who decrypts it on their own device. The server never sees the contents.
+- Details: [docs/dead-mans-switch.md](docs/dead-mans-switch.md).
+
+### Design
+- The **Ledger** design: Newsreader, IBM Plex and Caveat fonts (bundled, no font CDN), quiet motion that respects the system's reduce-motion setting.
+- Five places in the navigation: **Ledger** (home), **Vault**, **Family**, **Switch** and **More**. On wide screens (840 px and up) they move to a sidebar.
+- **Light and dark themes,** switched from More, and remembered between launches.
+
+---
+
+## External services
+
+All of these work without keys unless marked optional. Optional keys are entered in Settings and stored encrypted in the vault.
+
+| Use | Service |
+| --- | --- |
+| Address search | ArcGIS World Geocoder, Komoot Photon, OpenStreetMap Nominatim |
+| Map tiles and building size | OpenStreetMap, Overpass API |
+| VIN decoding and vehicle models | NHTSA vPIC |
+| Exchange rates | open.er-api.com |
+| Home values (optional key) | RentCast |
+| Vehicle prices (optional key) | MarketCheck |
+| Sheet import | Google Sheets public CSV export |
+| Sharing and dead man's switch (optional) | Your own Supabase server |
+
+---
+
+## Build and run
+
+### Android
 ```bash
 flutter pub get
 flutter build apk --release
 ```
-Output: `build/app/outputs/flutter-apk/app-release.apk`
+Output: `build/app/outputs/flutter-apk/app-release.apk`. GitHub Actions (`.github/workflows/build-all.yml`) runs the tests and builds the APK on every push.
 
-### iPhone / iOS
-- **Cloud CI (No Mac required)**: Trigger `.github/workflows/build-all.yml` in GitHub Actions to build `FamilyVault-iOS.ipa` on macOS runners.
-- **Mac with Xcode**:
-  ```bash
-  cd ios && pod install && cd ..
-  flutter build ipa --no-codesign
-  ```
-
-### Web Live Preview (Local & LAN Network)
+### Web (for testing)
 ```bash
 flutter run -d web-server --web-hostname=0.0.0.0 --web-port=8080
 ```
-Or build for static hosting:
+
+### With sharing and the dead man's switch
+1. Host Supabase yourself (or use supabase.com) and apply the migrations in `supabase/migrations/`. The switch also needs `pg_cron` to run `dms_evaluate()` on a schedule.
+2. Copy `config/supabase.example.json` to `config/supabase.local.json` and fill in your server address and anon key. That file is git-ignored; never commit it, and never put the service role key in it.
+3. Run with `scripts/run_with_supabase.sh -d <device>` (macOS/Linux), `.\scripts\run_with_supabase.ps1` (Windows), or `flutter run --dart-define-from-file=config/supabase.local.json`.
+
+Without that config the app works fully offline and the Family screen says sharing isn't set up. Full setup: [docs/SHARING.md](docs/SHARING.md).
+
+### Tests
 ```bash
-flutter build web --release
-cd build/web && python3 -m http.server 8080
+flutter test                         # app tests (crypto, storage, sharing, switch)
+supabase/tests/run_rls_tests.sh      # database access rules, against a local Postgres
 ```
