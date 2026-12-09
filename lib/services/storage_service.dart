@@ -380,6 +380,35 @@ class StorageService {
     return result;
   }
 
+  /// The open vault's data key, for fingerprint unlock to keep in the
+  /// phone's hardware keystore. Null while locked.
+  Future<List<int>?> currentDataKeyBytes() async => _dataKey?.extractBytes();
+
+  /// Opens the vault with a data key kept by fingerprint unlock. Succeeds
+  /// only if the key actually decrypts the saved vault; an empty or missing
+  /// vault is refused so a stale key can never start a blank one.
+  Future<bool> unlockWithDataKey(List<int> keyBytes) async {
+    String encrypted = '';
+    if (kIsWeb) {
+      final prefs = await SharedPreferences.getInstance();
+      encrypted = prefs.getString(_keyWebBundle) ?? '';
+    } else {
+      final file = await _getLocalBundleFile();
+      if (await file.exists()) encrypted = await file.readAsString();
+    }
+    if (encrypted.trim().isEmpty) return false;
+    final key = SecretKey(keyBytes);
+    try {
+      final plain = await VaultCrypto.decryptString(encrypted, key, context: _vaultContext);
+      _dataKey = key;
+      _applyBundleMap(json.decode(plain) as Map<String, dynamic>);
+      if (_members.isEmpty) await _initEmptyVault();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Step 1 of upgrading an old PIN-protected vault: check the old PIN and
   /// read the old (weakly protected) data into memory.
   Future<UnlockResult> unlockLegacyPin(String pin) async {
@@ -604,8 +633,12 @@ class StorageService {
       debugPrint('FamilyVault: save failed: $e');
     });
     _saveQueue = next;
+    next.then((_) => onSaved?.call());
     return next;
   }
+
+  /// Called after every save, e.g. to refresh expiry reminders.
+  static void Function()? onSaved;
 
   Future<void> _writeEncryptedBundle() async {
     final key = _dataKey;
@@ -1052,6 +1085,10 @@ class StorageService {
     if (path.startsWith('data:')) return UriData.parse(path).contentAsBytes();
     return XFile(path).readAsBytes();
   }
+
+  /// Keeps a picked or camera photo inside the app's own folder (the
+  /// picker's copy lives in a cache that the phone may clear).
+  Future<String> keepAttachment(XFile file) async => _storeRestoredAttachment(file.name, await file.readAsBytes());
 
   Future<String> _storeRestoredAttachment(String name, List<int> bytes) async {
     if (kIsWeb) {

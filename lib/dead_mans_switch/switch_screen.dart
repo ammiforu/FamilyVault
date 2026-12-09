@@ -82,85 +82,65 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
     final cfg = _c.config;
     final status = _c.status;
 
+    final l = context.ledger;
     return Scaffold(
-      appBar: AppBar(title: const Text('If I go quiet')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-        children: [
-          if (_c.isLocalOnly) _localOnlyBanner(theme),
-          if (!_c.isLocalOnly && _c.unreachableContacts.isNotEmpty)
-            Card(
-              color: theme.colorScheme.errorContainer,
-              margin: const EdgeInsets.only(bottom: 16),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Text(
+      body: SafeArea(
+        child: ResponsiveContent(
+          maxWidth: 760,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+            children: [
+              const PageTitle('If I go quiet', kicker: 'THE SWITCH'),
+              const SizedBox(height: 8),
+              if (_c.isLocalOnly)
+                _note(
+                  l.ochre,
+                  'Not live yet. Your setup is saved and check-ins are tracked on this '
+                  'device, but nothing can be released until you sign in to Family '
+                  'Sharing. Trusted people also need a FamilyVault account in your family.',
+                ),
+              if (!_c.isLocalOnly && _c.unreachableContacts.isNotEmpty)
+                _note(
+                  l.wax,
                   "Can't prepare a release for ${_c.unreachableContacts.join(', ')} yet. "
                   'Invite them to your family in Family Sharing; their release is '
                   'set up at your next check-in after they join.',
                 ),
+              if (_c.lastSyncError != null) _note(l.wax, _c.lastSyncError!),
+              if (_c.lastEscrowError != null) _note(l.wax, 'Could not update the server: ${_c.lastEscrowError}'),
+              const SizedBox(height: 8),
+              _statusCard(theme, status),
+              SectionHead(
+                'Trusted people',
+                trailing: TextButton(onPressed: () => _editContact(null), child: const Text('Add trusted person')),
               ),
-            ),
-          if (_c.lastSyncError != null)
-            Card(
-              color: theme.colorScheme.errorContainer,
-              margin: const EdgeInsets.only(bottom: 16),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Text(_c.lastSyncError!),
+              if (cfg.contacts.isEmpty)
+                const EmptyNote('Nobody yet. Add the people who should receive your records.')
+              else
+                for (var i = 0; i < cfg.contacts.length; i++) _contactTile(theme, cfg.contacts[i], first: i == 0),
+              const SectionHead('Timing'),
+              _timingCard(theme, cfg.policy),
+              const SizedBox(height: 28),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(
+                  onPressed: _showPreview,
+                  child: const Text('Preview what each person would receive'),
+                ),
               ),
-            ),
-          if (_c.lastEscrowError != null)
-            Card(
-              color: theme.colorScheme.errorContainer,
-              margin: const EdgeInsets.only(bottom: 16),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Text('Could not update the server: ${_c.lastEscrowError}'),
-              ),
-            ),
-          _statusCard(theme, status),
-          const SizedBox(height: 20),
-          _sectionTitle(theme, 'Trusted people'),
-          ...cfg.contacts.map((c) => _contactTile(theme, c)),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.person_add_alt_1_rounded),
-            label: const Text('Add trusted person'),
-            onPressed: () => _editContact(null),
+            ],
           ),
-          const SizedBox(height: 20),
-          _sectionTitle(theme, 'Timing'),
-          _timingCard(theme, cfg.policy),
-          const SizedBox(height: 20),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.visibility_outlined),
-            label: const Text('Preview what each person would receive'),
-            onPressed: _showPreview,
-          ),
-          const SizedBox(height: 32),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _sectionTitle(ThemeData theme, String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(t,
-            style: theme.textTheme.titleSmall
-                ?.copyWith(color: theme.colorScheme.primary)),
-      );
-
-  Widget _localOnlyBanner(ThemeData theme) => Card(
-        color: theme.colorScheme.tertiaryContainer,
-        margin: const EdgeInsets.only(bottom: 16),
-        child: const Padding(
-          padding: EdgeInsets.all(14),
-          child: Text(
-            'Not live yet. Your setup is saved and check-ins are tracked on this '
-            'device, but nothing can be released until you sign in to Family '
-            'Sharing. Trusted people also need a FamilyVault account in your family.',
-          ),
-        ),
+  /// A note set off by a coloured rule on its left, not a box.
+  Widget _note(Color color, String text) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.fromLTRB(14, 4, 0, 4),
+        decoration: BoxDecoration(border: Border(left: BorderSide(color: color, width: 2))),
+        child: Text(text, style: TextStyle(fontSize: 14, height: 1.45, color: context.ledger.muted)),
       );
 
   Widget _statusCard(ThemeData theme, SwitchStatus s) {
@@ -192,7 +172,7 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
     );
 
     if (!armed) {
-      return Column(
+      final text = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           head,
@@ -210,6 +190,21 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
             child: const Text('Turn on'),
           ),
         ],
+      );
+      // The seal, not yet pressed: shown faded until the switch is on.
+      final seal = WaxSeal(initial: owner.isEmpty ? 'F' : owner[0].toUpperCase(), label: 'UNSEALED', size: 112);
+      return LayoutBuilder(
+        builder: (_, c) => c.maxWidth >= 520
+            ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Expanded(child: text),
+                const SizedBox(width: 32),
+                seal,
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Center(child: seal),
+                const SizedBox(height: 20),
+                text,
+              ]),
       );
     }
 
@@ -303,91 +298,114 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
   }
 
   Widget _timingCard(ThemeData theme, SwitchPolicy p) {
+    final l = context.ledger;
     Future<void> save() => _c.saveChanges();
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _dropdownRow('Check in every', p.checkInInterval.inDays, _intervals, (v) {
-              p.checkInInterval = Duration(days: v);
-              save();
-            }),
-            _dropdownRow('Grace period after a missed check-in', p.gracePeriod.inDays, _graces, (v) {
-              p.gracePeriod = Duration(days: v);
-              save();
-            }),
-            const SizedBox(height: 8),
-            const Text('Remind me before it is due'),
-            Wrap(
-              spacing: 8,
-              children: _leads.map((d) {
-                final dur = Duration(days: d);
-                final on = p.reminderLeadTimes.contains(dur);
-                return FilterChip(
-                  label: Text('$d day${d == 1 ? '' : 's'} before'),
-                  selected: on,
-                  onSelected: (sel) {
-                    final list = [...p.reminderLeadTimes]..remove(dur);
-                    if (sel) list.add(dur);
-                    list.sort((a, b) => b.compareTo(a));
-                    p.reminderLeadTimes = list;
-                    save();
-                  },
-                );
-              }).toList(),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Opening the vault counts as a check-in'),
-              value: p.unlockCountsAsCheckIn,
-              onChanged: (v) {
-                p.unlockCountsAsCheckIn = v;
-                save();
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _dropdownRow(String label, int value, List<int> options, ValueChanged<int> onChanged) {
-    final opts = options.contains(value) ? options : ([...options, value]..sort());
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: Text(label)),
-        DropdownButton<int>(
-          value: value,
-          items: opts
-              .map((d) => DropdownMenuItem(value: d, child: Text('$d day${d == 1 ? '' : 's'}')))
-              .toList(),
-          onChanged: (v) {
-            if (v != null) onChanged(v);
-          },
+        LedgerRow(
+          topRule: true,
+          title: 'Check in every',
+          trailing: _dayPicker(p.checkInInterval.inDays, _intervals, (v) {
+            p.checkInInterval = Duration(days: v);
+            save();
+          }),
+        ),
+        LedgerRow(
+          title: 'Grace period after a missed check-in',
+          trailing: _dayPicker(p.gracePeriod.inDays, _graces, (v) {
+            p.gracePeriod = Duration(days: v);
+            save();
+          }),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: l.rule))),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Remind me before it is due', style: TextStyle(fontSize: 15, color: l.ink)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 20,
+                runSpacing: 4,
+                children: _leads.map((d) {
+                  final dur = Duration(days: d);
+                  final on = p.reminderLeadTimes.contains(dur);
+                  return _Tick(
+                    label: '$d day${d == 1 ? '' : 's'} before',
+                    on: on,
+                    onChanged: (sel) {
+                      final list = [...p.reminderLeadTimes]..remove(dur);
+                      if (sel) list.add(dur);
+                      list.sort((a, b) => b.compareTo(a));
+                      p.reminderLeadTimes = list;
+                      save();
+                    },
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+        LedgerRow(
+          title: 'Opening the vault counts as a check-in',
+          trailing: Switch(
+            value: p.unlockCountsAsCheckIn,
+            onChanged: (v) {
+              p.unlockCountsAsCheckIn = v;
+              save();
+            },
+          ),
         ),
       ],
     );
   }
 
-  Widget _contactTile(ThemeData theme, TrustedContact c) {
+  /// The chosen number of days, underlined; tap to pick another.
+  Widget _dayPicker(int value, List<int> options, ValueChanged<int> onChanged) {
+    final l = context.ledger;
+    final opts = options.contains(value) ? options : ([...options, value]..sort());
+    String fmt(int d) => '$d day${d == 1 ? '' : 's'}';
+    return PopupMenuButton<int>(
+      tooltip: 'Change',
+      initialValue: value,
+      onSelected: onChanged,
+      itemBuilder: (_) => opts.map((d) => PopupMenuItem(value: d, child: Text(fmt(d)))).toList(),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(fmt(value),
+              style: TextStyle(
+                fontFamily: AppFonts.serif,
+                fontSize: 19,
+                color: l.ink,
+                fontFeatures: AppFonts.tabular,
+                decoration: TextDecoration.underline,
+                decorationColor: l.ruleStrong,
+              )),
+          const SizedBox(width: 2),
+          Icon(Icons.expand_more, size: 18, color: l.muted),
+        ]),
+      ),
+    );
+  }
+
+  Widget _contactTile(ThemeData theme, TrustedContact c, {bool first = false}) {
     final rule = _c.config.ruleFor(c.id);
     final count = const ReleaseBuilder().select(rule, _records()).length;
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-      child: ListTile(
-        leading: CircleAvatar(child: Text(c.name.isEmpty ? '?' : c.name[0].toUpperCase())),
-        title: Text(c.name.isEmpty ? 'Unnamed' : c.name),
-        subtitle: Text([
-          if (c.relationship.isNotEmpty) c.relationship,
-          if (c.email.isNotEmpty) c.email else if (c.phone.isNotEmpty) c.phone,
-          '$count record${count == 1 ? '' : 's'}',
-        ].join(' · ')),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: () => _editContact(c),
-      ),
+    return LedgerRow(
+      topRule: first,
+      lead: Monogram(c.name.isEmpty ? '?' : c.name),
+      leadWidth: 52,
+      title: c.name.isEmpty ? 'Unnamed' : c.name,
+      note: [
+        if (c.relationship.isNotEmpty) c.relationship,
+        if (c.email.isNotEmpty) c.email else if (c.phone.isNotEmpty) c.phone,
+      ].join(' · '),
+      trailing: MonoLabel('$count record${count == 1 ? '' : 's'}'),
+      showChevron: true,
+      onTap: () => _editContact(c),
     );
   }
 
@@ -540,39 +558,38 @@ class _TrustedContactEditorState extends State<TrustedContactEditor> {
       byKind.putIfAbsent(r.kind, () => []).add(r);
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.contact == null ? 'Add trusted person' : 'Edit trusted person'),
-        actions: [
-          if (widget.contact != null)
-            IconButton(
-                tooltip: 'Remove', icon: const Icon(Icons.delete_outline), onPressed: _delete),
-          TextButton(key: const Key('dms_contact_save'), onPressed: _save, child: const Text('Save')),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          TextField(key: const Key('dms_contact_name'), controller: _name, decoration: const InputDecoration(labelText: 'Name')),
-          TextField(key: const Key('dms_contact_email'), controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
-          TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone (optional)')),
-          TextField(controller: _relationship, decoration: const InputDecoration(labelText: 'Relationship (e.g. Spouse, Brother)')),
-          const SizedBox(height: 20),
-          Text('What they receive', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
-          for (final kind in RecordKind.labels.keys)
-            _kindSection(kind, byKind[kind] ?? const []),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _message,
-            maxLines: 5,
-            decoration: const InputDecoration(
-              labelText: 'Personal message (optional)',
-              hintText: 'Shown to them when they open what you left.',
-              border: OutlineInputBorder(),
-            ),
+    return LedgerPage(
+      title: widget.contact == null ? 'Add trusted person' : 'Edit trusted person',
+      actions: [
+        if (widget.contact != null)
+          IconButton(tooltip: 'Remove', icon: const Icon(Icons.delete_outline), onPressed: _delete),
+        const SizedBox(width: 4),
+        FilledButton(key: const Key('dms_contact_save'), onPressed: _save, child: const Text('Save')),
+      ],
+      children: [
+        const SizedBox(height: 12),
+        TextField(key: const Key('dms_contact_name'), controller: _name, decoration: const InputDecoration(labelText: 'Name')),
+        const SizedBox(height: 12),
+        TextField(key: const Key('dms_contact_email'), controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
+        const SizedBox(height: 12),
+        TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone (optional)')),
+        const SizedBox(height: 12),
+        TextField(controller: _relationship, decoration: const InputDecoration(labelText: 'Relationship (e.g. spouse, brother)')),
+        const SectionHead('What they receive', padding: EdgeInsets.only(top: 28, bottom: 4)),
+        Text('Tick a whole kind to include future records of that kind too.', style: theme.textTheme.bodySmall),
+        const SizedBox(height: 8),
+        for (final kind in RecordKind.labels.keys) _kindSection(kind, byKind[kind] ?? const []),
+        const SizedBox(height: 20),
+        TextField(
+          controller: _message,
+          maxLines: 5,
+          decoration: const InputDecoration(
+            labelText: 'Personal message (optional)',
+            hintText: 'Shown to them when they open what you left.',
+            alignLabelWithHint: true,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -608,6 +625,31 @@ class _TrustedContactEditorState extends State<TrustedContactEditor> {
                 onChanged: (v) => _toggleRecord(r, v ?? false),
               ))
           .toList(),
+    );
+  }
+}
+
+/// A plain tick box with a label, lighter than a chip.
+class _Tick extends StatelessWidget {
+  final String label;
+  final bool on;
+  final ValueChanged<bool> onChanged;
+
+  const _Tick({required this.label, required this.on, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.ledger;
+    return InkWell(
+      onTap: () => onChanged(!on),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(on ? Icons.check_box_outlined : Icons.check_box_outline_blank, size: 18, color: on ? l.ink : l.muted),
+          const SizedBox(width: 6),
+          Text(label, style: TextStyle(fontSize: 14, color: on ? l.ink : l.muted)),
+        ]),
+      ),
     );
   }
 }

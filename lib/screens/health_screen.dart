@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ledger.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../models/health_record.dart';
@@ -29,25 +30,18 @@ class HealthScreen extends StatefulWidget {
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
             left: 20,
             right: 20,
-            top: 16,
+            top: 0,
           ),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(isEdit ? 'Edit Health Record' : 'Add Family Health Record', style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 24)),
-                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(ctx).pop(false)),
-                  ],
-                ),
+                SheetTitle(isEdit ? 'Edit health record' : 'Add a health record', onClose: () => Navigator.of(ctx).pop(false)),
                 const SizedBox(height: 8),
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Family Member Name *', border: OutlineInputBorder())),
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Whose record', border: OutlineInputBorder())),
                 const SizedBox(height: 10),
-                Text('Blood Group', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.ledger.muted)),
-                const SizedBox(height: 6),
+                const FieldLabel('Blood group'),
                 Wrap(
                   spacing: 6,
                   children: bloodTypes.map((bt) {
@@ -61,24 +55,22 @@ class HealthScreen extends StatefulWidget {
                 const SizedBox(height: 10),
                 TextField(controller: allergiesCtrl, decoration: const InputDecoration(labelText: 'Allergies', border: OutlineInputBorder())),
                 const SizedBox(height: 10),
-                TextField(controller: medsCtrl, decoration: const InputDecoration(labelText: 'Current Medications', border: OutlineInputBorder())),
+                TextField(controller: medsCtrl, decoration: const InputDecoration(labelText: 'Current medicines', border: OutlineInputBorder())),
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    Expanded(child: TextField(controller: docCtrl, decoration: const InputDecoration(labelText: 'Primary Doctor', border: OutlineInputBorder()))),
+                    Expanded(child: TextField(controller: docCtrl, decoration: const InputDecoration(labelText: 'Doctor', border: OutlineInputBorder()))),
                     const SizedBox(width: 10),
-                    Expanded(child: TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Doctor Phone', border: OutlineInputBorder()))),
+                    Expanded(child: TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Doctor’s phone', border: OutlineInputBorder()))),
                   ],
                 ),
                 const SizedBox(height: 10),
-                TextField(controller: immCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Immunizations / Vaccinations', border: OutlineInputBorder())),
+                TextField(controller: immCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Vaccinations', border: OutlineInputBorder())),
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                    icon: const Icon(Icons.favorite_rounded),
-                    label: Text(isEdit ? 'Save Record' : 'Save Health Record', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  child: FilledButton(
+                    child: Text(isEdit ? 'Save changes' : 'Save record'),
                     onPressed: () async {
                       if (nameCtrl.text.trim().isEmpty) return;
                       const uuid = Uuid();
@@ -115,94 +107,58 @@ class HealthScreen extends StatefulWidget {
 }
 
 class _HealthScreenState extends State<HealthScreen> {
+  Future<void> _add([HealthRecord? r]) async {
+    if (await HealthScreen.showAddHealthSheet(context, r)) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l = context.ledger;
     final records = StorageService.instance.healthRecords;
+    bool has(String v) => v.trim().isNotEmpty && v.trim().toLowerCase() != 'none';
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Health'),
-      ),
-      body: records.isEmpty
-          ? const Center(child: Text('No health records added yet.'))
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
-              itemCount: records.length,
-              itemBuilder: (_, idx) {
-                final r = records[idx];
-                final hasAllergy = r.allergies.isNotEmpty && r.allergies.toLowerCase() != 'none';
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 14),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              backgroundColor: context.ledger.wax.withAlpha(35),
-                              child: Text(r.bloodGroup.isEmpty ? '?' : r.bloodGroup, style: TextStyle(color: context.ledger.wax, fontWeight: FontWeight.bold)),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(r.memberName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-                            ),
-                            PopupMenuButton<String>(
-                              onSelected: (a) async {
-                                if (a == 'edit') {
-                                  if (await HealthScreen.showAddHealthSheet(context, r)) setState(() {});
-                                } else if (a == 'delete') {
-                                  await StorageService.instance.deleteHealthRecord(r.id);
-                                  setState(() {});
-                                }
-                              },
-                              itemBuilder: (_) => [
-                                const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                                PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: context.ledger.wax))),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const Divider(height: 18),
-                        if (hasAllergy)
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(color: context.ledger.wax.withAlpha(25), borderRadius: BorderRadius.circular(8)),
-                            child: Text('⚠️ Allergies: ${r.allergies}', style: TextStyle(color: context.ledger.wax, fontWeight: FontWeight.bold, fontSize: 12)),
-                          ),
-                        Text('💊 Medications: ${r.medications}', style: const TextStyle(fontSize: 13)),
-                        if (r.immunizations.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text('💉 Vaccines: ${r.immunizations}', style: const TextStyle(fontSize: 13)),
-                        ],
-                        if (r.primaryDoctor.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(child: Text('🩺 Doctor: ${r.primaryDoctor}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
-                              if (r.doctorPhone.isNotEmpty)
-                                IconButton(
-                                  icon: Icon(Icons.phone_rounded, color: context.ledger.moss, size: 20),
-                                  onPressed: () => launchUrl(Uri.parse('tel:${r.doctorPhone}')),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ],
+    return LedgerPage(
+      title: 'Health',
+      kicker: 'FOR WHOEVER HAS TO TAKE OVER',
+      actions: [FilledButton(onPressed: _add, child: const Text('Add'))],
+      children: [
+        const SizedBox(height: 8),
+        if (records.isEmpty)
+          EmptyNote('No health records yet.', actionLabel: 'Add one for each person', onAction: _add)
+        else
+          for (var i = 0; i < records.length; i++)
+            Entry(
+              topRule: i == 0,
+              title: records[i].memberName,
+              meta: records[i].bloodGroup.isEmpty ? null : 'Blood group ${records[i].bloodGroup}',
+              menu: EntryMenu(
+                onEdit: () => _add(records[i]),
+                onDelete: () async {
+                  await StorageService.instance.deleteHealthRecord(records[i].id);
+                  setState(() {});
+                },
+              ),
+              children: [
+                if (has(records[i].allergies)) ...[
+                  StatusWord('Allergic to ${records[i].allergies}', l.wax),
+                  const SizedBox(height: 10),
+                ],
+                Facts([
+                  ('Medicines', has(records[i].medications) ? records[i].medications : 'None'),
+                  ('Vaccinations', records[i].immunizations),
+                  ('Doctor', records[i].primaryDoctor),
+                ]),
+                if (records[i].doctorPhone.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: TextButton(
+                      onPressed: () => launchUrl(Uri.parse('tel:${records[i].doctorPhone}')),
+                      child: Text('Call doctor · ${records[i].doctorPhone}'),
                     ),
                   ),
-                );
-              },
+              ],
             ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add),
-        label: const Text('Add Health Profile'),
-        onPressed: () async {
-          if (await HealthScreen.showAddHealthSheet(context)) setState(() {});
-        },
-      ),
+      ],
     );
   }
 }

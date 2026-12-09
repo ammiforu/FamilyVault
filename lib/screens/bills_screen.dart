@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ledger.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../models/recurring_bill.dart';
@@ -30,20 +31,14 @@ class BillsScreen extends StatefulWidget {
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
             left: 20,
             right: 20,
-            top: 16,
+            top: 0,
           ),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(isEdit ? 'Edit Bill' : 'Add Recurring Bill', style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 24)),
-                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(ctx).pop(false)),
-                  ],
-                ),
+                SheetTitle(isEdit ? 'Edit bill' : 'Add a recurring bill', onClose: () => Navigator.of(ctx).pop(false)),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 6,
@@ -59,7 +54,7 @@ class BillsScreen extends StatefulWidget {
                 const SizedBox(height: 12),
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Bill / Subscription Name *', hintText: 'e.g. Electricity, Internet, Mortgage', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'Name', hintText: 'e.g. electricity, internet, rent', border: OutlineInputBorder()),
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -77,7 +72,7 @@ class BillsScreen extends StatefulWidget {
                       child: TextField(
                         controller: dueDayCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Due Day (1-31)', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(labelText: 'Due day (1–31)', border: OutlineInputBorder()),
                       ),
                     ),
                   ],
@@ -85,7 +80,7 @@ class BillsScreen extends StatefulWidget {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    const Text('Cycle: ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    Text('Every ', style: TextStyle(fontSize: 13, color: context.ledger.muted)),
                     ...['Monthly', 'Quarterly', 'Annual'].map((f) {
                       return Padding(
                         padding: const EdgeInsets.only(right: 6),
@@ -100,18 +95,16 @@ class BillsScreen extends StatefulWidget {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Auto-Pay Enabled'),
+                  title: const Text('Paid automatically'),
                   value: isAutoPay,
                   onChanged: (v) => setModalState(() => isAutoPay = v),
                 ),
-                TextField(controller: notesCtrl, decoration: const InputDecoration(labelText: 'Notes (Account #, payment card)', border: OutlineInputBorder())),
+                TextField(controller: notesCtrl, decoration: const InputDecoration(labelText: 'Notes (account number, which card)', border: OutlineInputBorder())),
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
-                    icon: const Icon(Icons.repeat_rounded),
-                    label: Text(isEdit ? 'Save Bill' : 'Add Recurring Bill', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  child: FilledButton(
+                    child: Text(isEdit ? 'Save changes' : 'Save bill'),
                     onPressed: () async {
                       if (nameCtrl.text.trim().isEmpty) return;
                       const uuid = Uuid();
@@ -150,89 +143,59 @@ class BillsScreen extends StatefulWidget {
 class _BillsScreenState extends State<BillsScreen> {
   final currencyFormat = NumberFormat.currency(symbol: '\$', decimalDigits: 2);
 
+  Future<void> _add([RecurringBill? b]) async {
+    if (await BillsScreen.showAddBillSheet(context, b)) setState(() {});
+  }
+
+  String _ordinal(int d) {
+    if (d >= 11 && d <= 13) return '${d}th';
+    return switch (d % 10) { 1 => '${d}st', 2 => '${d}nd', 3 => '${d}rd', _ => '${d}th' };
+  }
+
   @override
   Widget build(BuildContext context) {
-    final bills = StorageService.instance.bills;
+    final l = context.ledger;
+    final bills = [...StorageService.instance.bills]..sort((a, b) => a.dueDayOfMonth.compareTo(b.dueDayOfMonth));
     final monthlyTotal = bills.fold(0.0, (s, b) => s + b.monthlyEquivalent);
     final annualTotal = monthlyTotal * 12;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Bills'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: context.ledger.ochre.withAlpha(25),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: context.ledger.ochre.withAlpha(80)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                Column(
-                  children: [
-                    Text('Monthly Burn', style: TextStyle(fontSize: 12, color: context.ledger.ochre, fontWeight: FontWeight.w600)),
-                    Text(currencyFormat.format(monthlyTotal), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
-                  ],
+    return LedgerPage(
+      title: 'Bills',
+      kicker: '${bills.length} RECURRING',
+      actions: [FilledButton(onPressed: _add, child: const Text('Add'))],
+      children: [
+        FigureStrip([
+          ('A month', currencyFormat.format(monthlyTotal), null),
+          ('A year', currencyFormat.format(annualTotal), null),
+        ]),
+        const SectionHead('By due day'),
+        if (bills.isEmpty)
+          EmptyNote('No recurring bills recorded yet.', actionLabel: 'Add the first one', onAction: _add)
+        else
+          for (var i = 0; i < bills.length; i++)
+            LedgerRow(
+              topRule: i == 0,
+              lead: MonoLabel(_ordinal(bills[i].dueDayOfMonth).toUpperCase()),
+              title: bills[i].name,
+              note: '${bills[i].category} · ${bills[i].frequency.toLowerCase()} · ${bills[i].isAutoPay ? 'paid automatically' : 'paid by hand'}',
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                Figure(currencyFormat.format(bills[i].amount), size: 18),
+                EntryMenu(
+                  onEdit: () => _add(bills[i]),
+                  onDelete: () async {
+                    await StorageService.instance.deleteBill(bills[i].id);
+                    setState(() {});
+                  },
                 ),
-                Column(
-                  children: [
-                    Text('Annual Total', style: TextStyle(fontSize: 12, color: context.ledger.muted, fontWeight: FontWeight.w600)),
-                    Text(currencyFormat.format(annualTotal), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                  ],
-                ),
-              ],
+              ]),
             ),
+        if (bills.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text('Yearly and quarterly bills are spread across the months in the totals.',
+                style: TextStyle(fontSize: 12.5, color: l.muted)),
           ),
-          const SizedBox(height: 16),
-
-          if (bills.isEmpty)
-            const Center(child: Padding(padding: EdgeInsets.all(32), child: Text('No recurring bills added yet.')))
-          else
-            ...bills.map((b) => Card(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: context.ledger.ochre.withAlpha(30),
-                      child: Text('${b.dueDayOfMonth}', style: TextStyle(fontWeight: FontWeight.bold, color: context.ledger.ochre)),
-                    ),
-                    title: Text(b.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('${b.category} • ${b.frequency} • ${b.isAutoPay ? "Auto-Pay ON" : "Manual Pay"}', style: const TextStyle(fontSize: 12)),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(currencyFormat.format(b.amount), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                        PopupMenuButton<String>(
-                          onSelected: (a) async {
-                            if (a == 'edit') {
-                              if (await BillsScreen.showAddBillSheet(context, b)) setState(() {});
-                            } else if (a == 'delete') {
-                              await StorageService.instance.deleteBill(b.id);
-                              setState(() {});
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                            PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: context.ledger.wax))),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                )),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add),
-        label: const Text('Add Bill'),
-        onPressed: () async {
-          if (await BillsScreen.showAddBillSheet(context)) setState(() {});
-        },
-      ),
+      ],
     );
   }
 }

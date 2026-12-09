@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/lock_screen.dart';
+import 'services/biometric_unlock.dart';
+import 'services/reminders.dart';
 import 'services/storage_service.dart';
 import 'theme/app_theme.dart';
+import 'theme/appearance.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final securityState = await StorageService.instance.securityState();
-  final prefs = await SharedPreferences.getInstance();
-  final isDark = prefs.getBool('theme_is_dark') ?? true;
+  await Appearance.instance.load();
+  await TextSize.instance.load();
+  await Reminders.instance.load();
+  await BiometricUnlock.instance.load();
 
-  runApp(FamilyVaultApp(securityState: securityState, initialIsDark: isDark));
+  runApp(FamilyVaultApp(securityState: securityState));
 }
 
 class FamilyVaultApp extends StatefulWidget {
@@ -27,29 +31,24 @@ class FamilyVaultApp extends StatefulWidget {
 }
 
 class _FamilyVaultAppState extends State<FamilyVaultApp> {
-  late ThemeMode _themeMode = widget.initialIsDark ? ThemeMode.dark : ThemeMode.light;
-
-  Future<void> _toggleTheme() async {
-    final nextDark = _themeMode != ThemeMode.dark;
-    setState(() {
-      _themeMode = nextDark ? ThemeMode.dark : ThemeMode.light;
-    });
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('theme_is_dark', nextDark);
-  }
-
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'FamilyVault',
-      debugShowCheckedModeBanner: false,
-      themeMode: _themeMode,
-      theme: AppTheme.lightTheme(),
-      darkTheme: AppTheme.darkTheme(),
-      home: LockScreen(
-        initialState: widget.securityState,
-        onThemeToggle: _toggleTheme,
-        isDarkMode: _themeMode == ThemeMode.dark,
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: Appearance.instance,
+      builder: (context, mode, _) => MaterialApp(
+        title: 'FamilyVault',
+        debugShowCheckedModeBanner: false,
+        themeMode: mode,
+        theme: AppTheme.lightTheme(),
+        darkTheme: AppTheme.darkTheme(),
+        builder: TextSize.apply,
+        home: Builder(
+          builder: (ctx) => LockScreen(
+            initialState: widget.securityState,
+            onThemeToggle: () => Appearance.instance.toggle(ctx),
+            isDarkMode: Appearance.instance.isDark(ctx),
+          ),
+        ),
       ),
     );
   }

@@ -14,21 +14,21 @@ enum AccountType {
       case AccountType.checking:
         return 'Checking';
       case AccountType.savings:
-        return 'High-Yield Savings';
+        return 'Savings';
       case AccountType.investment:
-        return 'Brokerage / Stocks';
+        return 'Brokerage';
       case AccountType.retirement:
-        return '401(k) / Roth IRA';
+        return 'Retirement';
       case AccountType.crypto:
-        return 'Crypto Wallet';
+        return 'Crypto';
       case AccountType.creditCard:
-        return 'Credit Card';
+        return 'Credit card';
       case AccountType.mortgage:
         return 'Mortgage';
       case AccountType.loan:
-        return 'Personal / Auto Loan';
+        return 'Loan';
       case AccountType.cash:
-        return 'Physical Cash / Safe';
+        return 'Cash';
     }
   }
 
