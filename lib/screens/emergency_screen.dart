@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import '../models/vault_item.dart';
 import '../services/storage_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/ledger.dart';
 import 'item_detail_screen.dart';
 
 class EmergencyScreen extends StatefulWidget {
@@ -17,241 +18,103 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     if (text.isEmpty) return;
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$label copied to clipboard!'),
-        behavior: SnackBarBehavior.floating,
+      SnackBar(content: Text('$label copied'), behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  Future<void> _open([VaultItem? item]) async {
+    final res = await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => item == null
+            ? const ItemDetailScreen(initialCategory: VaultCategory.emergency)
+            : ItemDetailScreen(item: item),
       ),
     );
+    if (res == true) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final l = context.ledger;
     final emergencyItems = StorageService.instance.items
         .where((it) => it.category == VaultCategory.emergency)
         .toList();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Emergency card'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Emergency Banner
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: context.ledger.wax.withAlpha(20),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: context.ledger.wax.withAlpha(80)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.info_outline_rounded, color: context.ledger.wax, size: 28),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'In Case of Emergency (ICE)',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: context.ledger.wax, fontSize: 16),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Instant access to doctors, medical alerts, blood types, and family emergency contacts.',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+    return LedgerPage(
+      title: 'Emergency card',
+      kicker: 'IN CASE OF EMERGENCY',
+      actions: [FilledButton(onPressed: _open, child: const Text('Add'))],
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 8),
+          child: Text(
+            'Who to call first, and what a doctor needs to know. Keep it short enough to read on a bad day.',
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: l.muted),
           ),
-          const SizedBox(height: 20),
-
-          // Quick 911 / Emergency Info Card
-          Card(
-            color: theme.colorScheme.surfaceContainerHighest,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-            child: const Padding(
-              padding: EdgeInsets.all(16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+        ),
+        const SectionHead('Public numbers'),
+        LedgerRow(
+          topRule: true,
+          lead: const Figure('911', size: 20),
+          leadWidth: 140,
+          title: 'Police, fire, ambulance',
+          trailing: IconButton(
+            tooltip: 'Copy',
+            icon: Icon(Icons.copy_rounded, size: 16, color: l.muted),
+            onPressed: () => _copy('911', 'Number'),
+          ),
+        ),
+        LedgerRow(
+          lead: const Figure('1-800-222-1222', size: 16),
+          leadWidth: 140,
+          title: 'Poison control',
+          trailing: IconButton(
+            tooltip: 'Copy',
+            icon: Icon(Icons.copy_rounded, size: 16, color: l.muted),
+            onPressed: () => _copy('1-800-222-1222', 'Number'),
+          ),
+        ),
+        const SectionHead('Family contacts'),
+        if (emergencyItems.isEmpty)
+          EmptyNote('No emergency contacts yet.', actionLabel: 'Add who to call first', onAction: _open)
+        else
+          for (var i = 0; i < emergencyItems.length; i++)
+            Builder(builder: (context) {
+              final item = emergencyItems[i];
+              Widget phone(String label, String value) => Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Row(children: [
+                      SizedBox(width: 84, child: MonoLabel(label, size: 10.5)),
+                      Expanded(child: Text(value, style: TextStyle(fontSize: 15, color: l.ink, fontFeatures: AppFonts.tabular))),
+                      IconButton(
+                        tooltip: 'Copy',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(Icons.copy_rounded, size: 16, color: l.muted),
+                        onPressed: () => _copy(value, 'Phone number'),
+                      ),
+                    ]),
+                  );
+              return Entry(
+                topRule: i == 0,
+                title: item.title,
+                meta: item.assignedMember.isEmpty ? null : 'For ${item.assignedMember}',
+                onTap: () => _open(item),
+                menu: IconButton(
+                  tooltip: 'Edit',
+                  icon: Icon(Icons.edit_outlined, size: 18, color: l.muted),
+                  onPressed: () => _open(item),
+                ),
                 children: [
-                  _EmergencyAction(label: 'Emergency Police / Fire', number: '911', icon: Icons.local_police_rounded),
-                  _EmergencyAction(label: 'Poison Control', number: '1-800-222-1222', icon: Icons.health_and_safety_rounded),
+                  if (item.username.isNotEmpty) phone('PHONE', item.username),
+                  if (item.password.isNotEmpty) phone('OTHER', item.password),
+                  if (item.notes.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(item.notes, style: TextStyle(fontSize: 14, color: l.ink)),
+                    ),
                 ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          Text(
-            'Family Emergency Contacts (${emergencyItems.length})',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-          ),
-          const SizedBox(height: 8),
-
-          if (emergencyItems.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(
-                  child: Column(
-                    children: [
-                      Icon(Icons.contact_phone_outlined, size: 48, color: context.ledger.muted),
-                      const SizedBox(height: 12),
-                      const Text('No emergency contacts added yet.'),
-                      const SizedBox(height: 8),
-                      FilledButton.icon(
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add Emergency Contact'),
-                        onPressed: () async {
-                          final res = await Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const ItemDetailScreen(initialCategory: VaultCategory.emergency),
-                            ),
-                          );
-                          if (res == true) setState(() {});
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            )
-          else
-            ...emergencyItems.map((item) {
-              return Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  side: BorderSide(color: context.ledger.wax, width: 1),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: context.ledger.wax.withAlpha(30),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Icon(Icons.health_and_safety_rounded, color: context.ledger.wax, size: 20),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item.title,
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                                ),
-                                Text(
-                                  'For: ${item.assignedMember}',
-                                  style: theme.textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () async {
-                              final res = await Navigator.of(context).push(
-                                MaterialPageRoute(builder: (_) => ItemDetailScreen(item: item)),
-                              );
-                              if (res == true) setState(() {});
-                            },
-                          ),
-                        ],
-                      ),
-                      const Divider(height: 16),
-                      if (item.username.isNotEmpty)
-                        ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.phone_rounded, color: context.ledger.moss),
-                          title: Text(item.username),
-                          subtitle: const Text('Primary Contact'),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.copy_rounded, size: 18),
-                            onPressed: () => _copy(item.username, 'Phone number'),
-                          ),
-                        ),
-                      if (item.password.isNotEmpty)
-                        ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.phone_iphone_rounded, color: context.ledger.ink),
-                          title: Text(item.password),
-                          subtitle: const Text('Secondary / Alternative Phone'),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.copy_rounded, size: 18),
-                            onPressed: () => _copy(item.password, 'Alternative phone'),
-                          ),
-                        ),
-                      if (item.notes.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            item.notes,
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
               );
             }),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: context.ledger.wax,
-        foregroundColor: Colors.white,
-        onPressed: () async {
-          final res = await Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => const ItemDetailScreen(initialCategory: VaultCategory.emergency),
-            ),
-          );
-          if (res == true) setState(() {});
-        },
-        icon: const Icon(Icons.add_alert_rounded),
-        label: const Text('Add ICE Contact'),
-      ),
-    );
-  }
-}
-
-class _EmergencyAction extends StatelessWidget {
-  final String label;
-  final String number;
-  final IconData icon;
-
-  const _EmergencyAction({required this.label, required this.number, required this.icon});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Icon(icon, color: context.ledger.wax, size: 28),
-        const SizedBox(height: 4),
-        Text(number, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        Text(label, style: TextStyle(fontSize: 11, color: context.ledger.muted)),
       ],
     );
   }

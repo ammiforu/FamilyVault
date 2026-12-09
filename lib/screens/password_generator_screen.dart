@@ -89,7 +89,7 @@ class _PasswordGeneratorScreenState extends State<PasswordGeneratorScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Password Generator'),
+        title: const Text('Password generator'),
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
@@ -138,7 +138,7 @@ class _PasswordGeneratorScreenState extends State<PasswordGeneratorScreen> {
                     FilledButton.icon(
                       onPressed: _copyToClipboard,
                       icon: const Icon(Icons.copy_rounded, size: 18),
-                      label: const Text('Copy Password'),
+                      label: const Text('Copy password'),
                     ),
                     const SizedBox(width: 12),
                     IconButton.filledTonal(
@@ -177,7 +177,7 @@ class _PasswordGeneratorScreenState extends State<PasswordGeneratorScreen> {
             child: Column(
               children: [
                 SwitchListTile(
-                  title: const Text('Uppercase Letters (A-Z)'),
+                  title: const Text('Capital letters (A–Z)'),
                   value: _includeUppercase,
                   onChanged: (val) {
                     setState(() => _includeUppercase = val);
@@ -186,7 +186,7 @@ class _PasswordGeneratorScreenState extends State<PasswordGeneratorScreen> {
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
-                  title: const Text('Lowercase Letters (a-z)'),
+                  title: const Text('Small letters (a–z)'),
                   value: _includeLowercase,
                   onChanged: (val) {
                     setState(() => _includeLowercase = val);
@@ -204,7 +204,7 @@ class _PasswordGeneratorScreenState extends State<PasswordGeneratorScreen> {
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
-                  title: const Text('Special Symbols (!@#\$%^&*)'),
+                  title: const Text('Symbols (!@#\$%^&*)'),
                   value: _includeSymbols,
                   onChanged: (val) {
                     setState(() => _includeSymbols = val);

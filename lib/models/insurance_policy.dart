@@ -8,15 +8,15 @@ enum InsuranceType {
   String get displayName {
     switch (this) {
       case InsuranceType.lifeLic:
-        return 'Life Insurance / LIC';
+        return 'Life or LIC';
       case InsuranceType.health:
-        return 'Health / Medical';
+        return 'Health';
       case InsuranceType.auto:
-        return 'Auto / Vehicle';
+        return 'Vehicle';
       case InsuranceType.home:
-        return 'Home / Property';
+        return 'Home';
       case InsuranceType.other:
-        return 'Other Policy';
+        return 'Other';
     }
   }
 }

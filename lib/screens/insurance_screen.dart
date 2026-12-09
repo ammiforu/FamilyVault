@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../models/insurance_policy.dart';
 import '../services/storage_service.dart';
+import '../widgets/ledger.dart';
 
 class InsuranceScreen extends StatefulWidget {
   const InsuranceScreen({super.key});
@@ -32,6 +33,14 @@ class InsuranceScreen extends StatefulWidget {
     'Under Review',
     'Settled',
   ];
+
+  /// Sentence-case label for a stored claim status.
+  static String statusLabel(String s) => switch (s) {
+        'Active Policy' => 'Active',
+        'Claim Filed' => 'Claim filed',
+        'Under Review' => 'Under review',
+        _ => s,
+      };
 
   static Future<bool> showAddPolicySheet(BuildContext context, [InsurancePolicy? policy]) async {
     final isEdit = policy != null;
@@ -73,21 +82,12 @@ class InsuranceScreen extends StatefulWidget {
               bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
               left: 20,
               right: 20,
-              top: 16,
+              top: 0,
             ),
             child: ListView(
               controller: scrollCtrl,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      isEdit ? 'Edit Policy / LIC' : 'Add Insurance / LIC / Claim',
-                      style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 24),
-                    ),
-                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(ctx).pop(false)),
-                  ],
-                ),
+                SheetTitle(isEdit ? 'Edit policy' : 'Add an insurance or LIC policy', onClose: () => Navigator.of(ctx).pop(false)),
                 const SizedBox(height: 8),
 
                 // POLICY TYPE CHIPS
@@ -105,7 +105,7 @@ class InsuranceScreen extends StatefulWidget {
                 const SizedBox(height: 12),
 
                 // POPULAR PROVIDERS CHIPS
-                Text('Provider (Tap or Type)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.ledger.muted)),
+                const FieldLabel('Provider'),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
@@ -122,7 +122,7 @@ class InsuranceScreen extends StatefulWidget {
 
                 TextField(
                   controller: providerCtrl,
-                  decoration: const InputDecoration(labelText: 'Company / Provider * (e.g. LIC of India, MetLife)', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'Company (or pick one above)', border: OutlineInputBorder()),
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -131,7 +131,7 @@ class InsuranceScreen extends StatefulWidget {
                       flex: 2,
                       child: TextField(
                         controller: nameCtrl,
-                        decoration: const InputDecoration(labelText: 'Plan / Policy Name', hintText: 'e.g. Jeevan Anand', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(labelText: 'Plan name', hintText: 'e.g. Jeevan Anand', border: OutlineInputBorder()),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -139,7 +139,7 @@ class InsuranceScreen extends StatefulWidget {
                       flex: 2,
                       child: TextField(
                         controller: numberCtrl,
-                        decoration: const InputDecoration(labelText: 'Policy Number', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(labelText: 'Policy number', border: OutlineInputBorder()),
                       ),
                     ),
                   ],
@@ -152,7 +152,7 @@ class InsuranceScreen extends StatefulWidget {
                       child: TextField(
                         controller: coverageCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Sum Assured / Cover', prefixText: '\$ ', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(labelText: 'Sum assured', prefixText: '\$ ', border: OutlineInputBorder()),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -160,7 +160,7 @@ class InsuranceScreen extends StatefulWidget {
                       child: TextField(
                         controller: premiumCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Premium Amount', prefixText: '\$ ', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(labelText: 'Premium', prefixText: '\$ ', border: OutlineInputBorder()),
                       ),
                     ),
                   ],
@@ -172,14 +172,14 @@ class InsuranceScreen extends StatefulWidget {
                     Expanded(
                       child: TextField(
                         controller: insuredCtrl,
-                        decoration: const InputDecoration(labelText: 'Insured Member', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(labelText: 'Who is insured', border: OutlineInputBorder()),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: TextField(
                         controller: nomineeCtrl,
-                        decoration: const InputDecoration(labelText: 'Nominee / Beneficiary', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(labelText: 'Nominee', border: OutlineInputBorder()),
                       ),
                     ),
                   ],
@@ -189,7 +189,7 @@ class InsuranceScreen extends StatefulWidget {
                 // FREQUENCY CHIPS
                 Row(
                   children: [
-                    const Text('Premium: ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    Text('Paid ', style: TextStyle(fontSize: 13, color: context.ledger.muted)),
                     ...['Monthly', 'Quarterly', 'Annual'].map((f) {
                       return Padding(
                         padding: const EdgeInsets.only(right: 6),
@@ -206,7 +206,7 @@ class InsuranceScreen extends StatefulWidget {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.event_available_rounded, color: context.ledger.ochre),
-                  title: Text(nextDue != null ? 'Next Premium Due: ${DateFormat.yMMMd().format(nextDue!)}' : 'Set Next Premium Due Date'),
+                  title: Text(nextDue != null ? 'Next premium due ${DateFormat.yMMMd().format(nextDue!)}' : 'Next premium due date'),
                   trailing: TextButton(
                     onPressed: () async {
                       final picked = await showDatePicker(
@@ -217,7 +217,7 @@ class InsuranceScreen extends StatefulWidget {
                       );
                       if (picked != null) setModalState(() => nextDue = picked);
                     },
-                    child: const Text('Pick Date'),
+                    child: const Text('Pick date'),
                   ),
                 ),
 
@@ -225,22 +225,22 @@ class InsuranceScreen extends StatefulWidget {
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
                   initiallyExpanded: agentNameCtrl.text.isNotEmpty || agentPhoneCtrl.text.isNotEmpty,
-                  title: const Text('Agent / Advisor Details', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                  title: const Text('Agent (optional)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                   children: [
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        Expanded(child: TextField(controller: agentNameCtrl, decoration: const InputDecoration(labelText: 'Agent Name', border: OutlineInputBorder()))),
+                        Expanded(child: TextField(controller: agentNameCtrl, decoration: const InputDecoration(labelText: 'Agent name', border: OutlineInputBorder()))),
                         const SizedBox(width: 10),
-                        Expanded(child: TextField(controller: agentCodeCtrl, decoration: const InputDecoration(labelText: 'Agent Code', border: OutlineInputBorder()))),
+                        Expanded(child: TextField(controller: agentCodeCtrl, decoration: const InputDecoration(labelText: 'Agent code', border: OutlineInputBorder()))),
                       ],
                     ),
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        Expanded(child: TextField(controller: agentPhoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Agent Phone', border: OutlineInputBorder()))),
+                        Expanded(child: TextField(controller: agentPhoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Agent phone', border: OutlineInputBorder()))),
                         const SizedBox(width: 10),
-                        Expanded(child: TextField(controller: agentEmailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Agent Email', border: OutlineInputBorder()))),
+                        Expanded(child: TextField(controller: agentEmailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Agent email', border: OutlineInputBorder()))),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -251,14 +251,14 @@ class InsuranceScreen extends StatefulWidget {
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
                   initiallyExpanded: selectedClaimStatus != 'Active Policy' || policyDocPath.isNotEmpty || claimDocPath.isNotEmpty,
-                  title: const Text('Policy Docs, LIC Bond & Claim Tracking', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                  title: const Text('Documents and claims (optional)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                   children: [
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
                       children: _claimStatuses.map((s) {
                         return ChoiceChip(
-                          label: Text(s, style: const TextStyle(fontSize: 11)),
+                          label: Text(InsuranceScreen.statusLabel(s), style: const TextStyle(fontSize: 12)),
                           selected: selectedClaimStatus == s,
                           onSelected: (_) => setModalState(() => selectedClaimStatus = s),
                         );
@@ -267,7 +267,7 @@ class InsuranceScreen extends StatefulWidget {
                     const SizedBox(height: 8),
                     TextField(
                       controller: claimRefCtrl,
-                      decoration: const InputDecoration(labelText: 'Claim Reference # (if filed)', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(labelText: 'Claim reference (if filed)', border: OutlineInputBorder()),
                     ),
                     const SizedBox(height: 10),
                     Row(
@@ -275,7 +275,7 @@ class InsuranceScreen extends StatefulWidget {
                         Expanded(
                           child: OutlinedButton.icon(
                             icon: const Icon(Icons.description_outlined, size: 18),
-                            label: Text(policyDocPath.isEmpty ? 'Attach Policy/LIC Doc' : '✓ Policy Doc Attached'),
+                            label: Text(policyDocPath.isEmpty ? 'Attach policy document' : 'Policy document attached'),
                             onPressed: () async {
                               final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
                               if (file != null) setModalState(() => policyDocPath = file.path);
@@ -286,7 +286,7 @@ class InsuranceScreen extends StatefulWidget {
                         Expanded(
                           child: OutlinedButton.icon(
                             icon: const Icon(Icons.assignment_outlined, size: 18),
-                            label: Text(claimDocPath.isEmpty ? 'Attach Claim Doc' : '✓ Claim Doc Attached'),
+                            label: Text(claimDocPath.isEmpty ? 'Attach claim document' : 'Claim document attached'),
                             onPressed: () async {
                               final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
                               if (file != null) setModalState(() => claimDocPath = file.path);
@@ -299,7 +299,7 @@ class InsuranceScreen extends StatefulWidget {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.event, color: context.ledger.moss),
-                      title: Text(maturityDate != null ? 'Maturity/Expiry: ${DateFormat.yMMMd().format(maturityDate!)}' : 'Set Maturity / Expiry Date'),
+                      title: Text(maturityDate != null ? 'Matures or expires ${DateFormat.yMMMd().format(maturityDate!)}' : 'Maturity or expiry date'),
                       trailing: TextButton(
                         onPressed: () async {
                           final picked = await showDatePicker(
@@ -310,13 +310,13 @@ class InsuranceScreen extends StatefulWidget {
                           );
                           if (picked != null) setModalState(() => maturityDate = picked);
                         },
-                        child: const Text('Pick Date'),
+                        child: const Text('Pick date'),
                       ),
                     ),
                     TextField(
                       controller: notesCtrl,
                       maxLines: 2,
-                      decoration: const InputDecoration(labelText: 'Notes (Safe location, rider details)', border: OutlineInputBorder()),
+                      decoration: const InputDecoration(labelText: 'Notes (where it is kept, riders)', border: OutlineInputBorder()),
                     ),
                     const SizedBox(height: 8),
                   ],
@@ -325,13 +325,8 @@ class InsuranceScreen extends StatefulWidget {
 
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                    ),
-                    icon: const Icon(Icons.verified_user_rounded),
-                    label: Text(isEdit ? 'Save Policy' : 'Save Insurance Policy', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: FilledButton(
+                    child: Text(isEdit ? 'Save changes' : 'Save policy'),
                     onPressed: () async {
                       if (providerCtrl.text.trim().isEmpty) return;
                       const uuid = Uuid();
@@ -391,13 +386,30 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
     if (text.isEmpty) return;
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$label copied!'), behavior: SnackBarBehavior.floating),
+      SnackBar(content: Text('$label copied'), behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  Future<void> _add([InsurancePolicy? p]) async {
+    if (await InsuranceScreen.showAddPolicySheet(context, p)) setState(() {});
+  }
+
+  Widget _filter(String label, bool on, VoidCallback onTap) {
+    final l = context.ledger;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        margin: const EdgeInsets.only(right: 20),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: on ? l.ink : Colors.transparent, width: 1.5))),
+        child: Text(label, style: TextStyle(fontSize: 14, color: on ? l.ink : l.muted, fontWeight: on ? FontWeight.w500 : FontWeight.w400)),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final l = context.ledger;
     final allPolicies = StorageService.instance.policies;
     final filtered = allPolicies.where((p) {
       if (_onlyClaims && p.claimStatus == 'Active Policy') return false;
@@ -407,270 +419,105 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
 
     final totalCoverage = allPolicies.fold(0.0, (s, p) => s + p.coverageAmount);
     final activeClaims = allPolicies.where((p) => p.claimStatus != 'Active Policy').length;
+    final yearlyPremium = allPolicies.fold(0.0, (s, p) {
+      final f = switch (p.premiumFrequency) { 'Monthly' => 12, 'Quarterly' => 4, _ => 1 };
+      return s + p.premiumAmount * f;
+    });
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Policies'),
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: context.ledger.ink.withAlpha(25),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: context.ledger.ink.withAlpha(80)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  Column(
-                    children: [
-                      Text('Total Coverage', style: TextStyle(fontSize: 12, color: context.ledger.ink, fontWeight: FontWeight.w600)),
-                      Text(currencyFormat.format(totalCoverage), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                    ],
-                  ),
-                  Container(width: 1, height: 30, color: theme.colorScheme.outlineVariant),
-                  Column(
-                    children: [
-                      Text('Policies / Claims', style: TextStyle(fontSize: 12, color: context.ledger.ochre, fontWeight: FontWeight.w600)),
-                      Text('${allPolicies.length} Policies • $activeClaims Claims', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
+    return LedgerPage(
+      title: 'Policies',
+      kicker: '${allPolicies.length} POLIC${allPolicies.length == 1 ? 'Y' : 'IES'} · $activeClaims OPEN CLAIM${activeClaims == 1 ? '' : 'S'}',
+      actions: [FilledButton(onPressed: _add, child: const Text('Add'))],
+      children: [
+        FigureStrip([
+          ('Total cover', currencyFormat.format(totalCoverage), l.moss),
+          ('Premiums a year', currencyFormat.format(yearlyPremium), null),
+        ]),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            _filter('All', _filterType == null && !_onlyClaims, () => setState(() {
+                  _filterType = null;
+                  _onlyClaims = false;
+                })),
+            _filter('Claims', _onlyClaims, () => setState(() => _onlyClaims = !_onlyClaims)),
+            for (final t in InsuranceType.values)
+              _filter(t.displayName, _filterType == t, () => setState(() => _filterType = _filterType == t ? null : t)),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        if (filtered.isEmpty)
+          EmptyNote(
+            allPolicies.isEmpty ? 'No policies recorded yet.' : 'Nothing matches this filter.',
+            actionLabel: allPolicies.isEmpty ? 'Add a life, LIC or other policy' : null,
+            onAction: allPolicies.isEmpty ? _add : null,
+          )
+        else
+          for (var i = 0; i < filtered.length; i++) _entry(filtered[i], first: i == 0),
+      ],
+    );
+  }
 
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                FilterChip(
-                  label: const Text('All'),
-                  selected: _filterType == null && !_onlyClaims,
-                  onSelected: (_) => setState(() {
-                    _filterType = null;
-                    _onlyClaims = false;
-                  }),
-                ),
-                const SizedBox(width: 6),
-                FilterChip(
-                  label: const Text('Claims Only'),
-                  selected: _onlyClaims,
-                  onSelected: (v) => setState(() => _onlyClaims = v),
-                ),
-                const SizedBox(width: 6),
-                ...InsuranceType.values.map((t) => Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: FilterChip(
-                        label: Text(t.displayName),
-                        selected: _filterType == t,
-                        onSelected: (_) => setState(() => _filterType = _filterType == t ? null : t),
-                      ),
-                    )),
-              ],
-            ),
-          ),
-
-          Expanded(
-            child: filtered.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.verified_user_outlined, size: 64, color: context.ledger.muted),
-                        const SizedBox(height: 8),
-                        const Text('No policies or claims found.'),
-                        TextButton(
-                          onPressed: () async {
-                            if (await InsuranceScreen.showAddPolicySheet(context)) setState(() {});
-                          },
-                          child: const Text('Add Life / LIC / Insurance Policy'),
-                        ),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
-                    itemCount: filtered.length,
-                    itemBuilder: (_, idx) {
-                      final p = filtered[idx];
-                      final hasClaim = p.claimStatus != 'Active Policy';
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 14),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(10),
-                                    decoration: BoxDecoration(
-                                      color: context.ledger.ink.withAlpha(30),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Icon(Icons.policy_rounded, color: context.ledger.ink),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(p.policyName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                                        Text('${p.provider} • ${p.type.displayName}', style: theme.textTheme.bodySmall),
-                                      ],
-                                    ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: (hasClaim ? context.ledger.ochre : context.ledger.moss).withAlpha(30),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      p.claimStatus,
-                                      style: TextStyle(
-                                        color: hasClaim ? context.ledger.ochre : context.ledger.moss,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                  PopupMenuButton<String>(
-                                    onSelected: (a) async {
-                                      if (a == 'edit') {
-                                        if (await InsuranceScreen.showAddPolicySheet(context, p)) setState(() {});
-                                      } else if (a == 'delete') {
-                                        await StorageService.instance.deletePolicy(p.id);
-                                        setState(() {});
-                                      }
-                                    },
-                                    itemBuilder: (_) => [
-                                      const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                                      PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: context.ledger.wax))),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                              const Divider(height: 18),
-
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text('Policy #', style: TextStyle(fontSize: 11, color: context.ledger.muted)),
-                                      GestureDetector(
-                                        onTap: () => _copy(p.policyNumber, 'Policy Number'),
-                                        child: Text('${p.policyNumber} 📋', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                      ),
-                                    ],
-                                  ),
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text('Coverage', style: TextStyle(fontSize: 11, color: context.ledger.muted)),
-                                      Text(currencyFormat.format(p.coverageAmount), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: context.ledger.moss)),
-                                    ],
-                                  ),
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Text('Premium (${p.premiumFrequency})', style: TextStyle(fontSize: 11, color: context.ledger.muted)),
-                                      Text(currencyFormat.format(p.premiumAmount), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-
-                              if (p.nomineeName.isNotEmpty)
-                                Text('👤 Insured: ${p.insuredMember}  •  Nominee: ${p.nomineeName}', style: const TextStyle(fontSize: 12)),
-
-                              if (p.agentName.isNotEmpty || p.agentPhone.isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.surfaceContainerHighest.withAlpha(110),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.support_agent_rounded, size: 18, color: context.ledger.ink),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          'Agent: ${p.agentName} ${p.agentCode.isNotEmpty ? "(${p.agentCode})" : ""}',
-                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                                        ),
-                                      ),
-                                      if (p.agentPhone.isNotEmpty)
-                                        IconButton(
-                                          icon: Icon(Icons.phone_rounded, size: 18, color: context.ledger.moss),
-                                          visualDensity: VisualDensity.compact,
-                                          onPressed: () => launchUrl(Uri.parse('tel:${p.agentPhone}')),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-
-                              if (p.claimReferenceNumber.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 6),
-                                  child: Text('Claim Ref: ${p.claimReferenceNumber}', style: TextStyle(fontSize: 12, color: context.ledger.ochre, fontWeight: FontWeight.bold)),
-                                ),
-
-                              if (p.policyDocPath.isNotEmpty || p.claimDocPath.isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    if (p.policyDocPath.isNotEmpty)
-                                      Expanded(
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(8),
-                                          child: kIsWeb
-                                              ? Image.network(p.policyDocPath, height: 70, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Text('Policy Doc'))
-                                              : Image.file(File(p.policyDocPath), height: 70, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Text('Policy Doc')),
-                                        ),
-                                      ),
-                                    if (p.policyDocPath.isNotEmpty && p.claimDocPath.isNotEmpty) const SizedBox(width: 8),
-                                    if (p.claimDocPath.isNotEmpty)
-                                      Expanded(
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(8),
-                                          child: kIsWeb
-                                              ? Image.network(p.claimDocPath, height: 70, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Text('Claim Doc'))
-                                              : Image.file(File(p.claimDocPath), height: 70, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Text('Claim Doc')),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add),
-        label: const Text('Add Policy / LIC'),
-        onPressed: () async {
-          if (await InsuranceScreen.showAddPolicySheet(context)) setState(() {});
+  Widget _entry(InsurancePolicy p, {bool first = false}) {
+    final l = context.ledger;
+    final hasClaim = p.claimStatus != 'Active Policy';
+    final day = DateFormat('d MMM yyyy');
+    return Entry(
+      topRule: first,
+      title: p.policyName,
+      meta: '${p.provider} · ${p.type.displayName}',
+      figure: currencyFormat.format(p.coverageAmount),
+      menu: EntryMenu(
+        onEdit: () => _add(p),
+        onDelete: () async {
+          await StorageService.instance.deletePolicy(p.id);
+          setState(() {});
         },
       ),
+      children: [
+        StatusWord(InsuranceScreen.statusLabel(p.claimStatus), hasClaim ? l.ochre : l.moss),
+        const SizedBox(height: 12),
+        Facts(
+          [
+            ('Policy no.', p.policyNumber),
+            ('Premium', '${currencyFormat.format(p.premiumAmount)} ${p.premiumFrequency.toLowerCase()}'),
+            if (p.nextPremiumDueDate != null) ('Next due', day.format(p.nextPremiumDueDate!)),
+            ('Insured', p.insuredMember),
+            ('Nominee', p.nomineeName),
+            ('Claim ref.', p.claimReferenceNumber),
+            if (p.agentName.isNotEmpty) ('Agent', '${p.agentName}${p.agentCode.isNotEmpty ? ' (${p.agentCode})' : ''}'),
+          ],
+          copyable: const {'Policy no.', 'Claim ref.'},
+          onCopy: (label, value) => _copy(value, label),
+        ),
+        if (p.agentPhone.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: TextButton(
+              onPressed: () => launchUrl(Uri.parse('tel:${p.agentPhone}')),
+              child: Text('Call agent · ${p.agentPhone}'),
+            ),
+          ),
+        if (p.policyDocPath.isNotEmpty || p.claimDocPath.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (final (path, label) in [(p.policyDocPath, 'Policy document'), (p.claimDocPath, 'Claim document')])
+                if (path.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Container(
+                      decoration: BoxDecoration(border: Border.all(color: l.rule)),
+                      child: kIsWeb
+                          ? Image.network(path, height: 70, width: 100, fit: BoxFit.cover, errorBuilder: (_, _, _) => Text(label))
+                          : Image.file(File(path), height: 70, width: 100, fit: BoxFit.cover, errorBuilder: (_, _, _) => Text(label)),
+                    ),
+                  ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

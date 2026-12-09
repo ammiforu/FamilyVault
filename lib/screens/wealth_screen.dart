@@ -49,7 +49,6 @@ class WealthScreen extends StatefulWidget {
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
-          final theme = Theme.of(ctx);
           final members = StorageService.instance.members.map((m) => m.name).toList();
           final memberOptions = ['Entire Family', ...members.where((m) => m != 'Entire Family')];
 
@@ -58,41 +57,17 @@ class WealthScreen extends StatefulWidget {
               bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
               left: 20,
               right: 20,
-              top: 14,
+              top: 0,
             ),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        isEdit ? 'Edit Bank / Account' : 'Add Bank or Account',
-                        style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 24),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.of(ctx).pop(false),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
+                  SheetTitle(isEdit ? 'Edit account' : 'Add a bank or account', onClose: () => Navigator.of(ctx).pop(false)),
 
                   // 1-TAP POPULAR BANK PICKER
-                  Text('1. Tap your Bank / Institution (or type below)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.ledger.muted)),
+                  const FieldLabel('Bank or institution'),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -111,8 +86,8 @@ class WealthScreen extends StatefulWidget {
                     controller: instCtrl,
                     onChanged: (_) => setModalState(() {}),
                     decoration: const InputDecoration(
-                      labelText: 'Bank / Institution Name *',
-                      hintText: 'e.g. Chase, Fidelity, Local Credit Union',
+                      labelText: 'Name',
+                      hintText: 'Or type it, e.g. a local credit union',
                       prefixIcon: Icon(Icons.account_balance_rounded),
                       border: OutlineInputBorder(),
                     ),
@@ -120,7 +95,7 @@ class WealthScreen extends StatefulWidget {
                   const SizedBox(height: 16),
 
                   // 1-TAP ACCOUNT TYPE CHIPS
-                  Text('2. Account Type', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.ledger.muted)),
+                  const FieldLabel('Kind of account'),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -138,7 +113,7 @@ class WealthScreen extends StatefulWidget {
                   const SizedBox(height: 16),
 
                   // BALANCE + CURRENCY
-                  Text('3. Current Balance', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.ledger.muted)),
+                  const FieldLabel('Balance'),
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -147,9 +122,9 @@ class WealthScreen extends StatefulWidget {
                         child: TextField(
                           controller: balanceCtrl,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                          style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 22),
                           decoration: InputDecoration(
-                            labelText: selectedType.isLiability ? 'Amount Owed' : 'Current Balance',
+                            labelText: selectedType.isLiability ? 'Amount owed' : 'Current balance',
                             hintText: '0.00',
                             border: const OutlineInputBorder(),
                           ),
@@ -177,13 +152,13 @@ class WealthScreen extends StatefulWidget {
                   // OPTIONAL EXTRA DETAILS (COLLAPSED BY DEFAULT FOR CLEAN UX)
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
-                    title: const Text('Optional Details (Nickname, Last 4, Member)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    title: const Text('More details (optional)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                     children: [
                       const SizedBox(height: 8),
                       TextField(
                         controller: nameCtrl,
                         decoration: InputDecoration(
-                          labelText: 'Account Nickname (auto-named if blank)',
+                          labelText: 'Nickname (named for you if blank)',
                           hintText: '${instCtrl.text.isEmpty ? "Bank" : instCtrl.text} ${selectedType.displayName}',
                           border: const OutlineInputBorder(),
                         ),
@@ -192,7 +167,7 @@ class WealthScreen extends StatefulWidget {
                       TextField(
                         controller: numberCtrl,
                         decoration: const InputDecoration(
-                          labelText: 'Last 4 Digits (Optional)',
+                          labelText: 'Last 4 digits',
                           hintText: '•••• 1234',
                           border: OutlineInputBorder(),
                         ),
@@ -215,7 +190,7 @@ class WealthScreen extends StatefulWidget {
                       TextField(
                         controller: notesCtrl,
                         decoration: const InputDecoration(
-                          labelText: 'Notes (APY %, routing note, purpose)',
+                          labelText: 'Notes (interest rate, purpose)',
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -226,17 +201,12 @@ class WealthScreen extends StatefulWidget {
 
                   SizedBox(
                     width: double.infinity,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                      ),
-                      icon: const Icon(Icons.check_circle_rounded),
-                      label: Text(isEdit ? 'Save Changes' : 'Save Account', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    child: FilledButton(
+                      child: Text(isEdit ? 'Save changes' : 'Save account'),
                       onPressed: () async {
                         if (instCtrl.text.trim().isEmpty) {
                           ScaffoldMessenger.of(ctx).showSnackBar(
-                            const SnackBar(content: Text('Please tap or enter a bank name'), behavior: SnackBarBehavior.floating),
+                            const SnackBar(content: Text('Pick or type the bank first'), behavior: SnackBarBehavior.floating),
                           );
                           return;
                         }
@@ -300,8 +270,8 @@ class _WealthScreenState extends State<WealthScreen> {
         SnackBar(
           content: Text(
             rates != null && rates.isNotEmpty
-                ? '✓ Live FX rates synced (${rates.length} currencies)!'
-                : 'Could not reach live FX server. Check your internet connection.',
+                ? 'Exchange rates updated (${rates.length} currencies).'
+                : 'Could not reach the exchange-rate server. Check your connection.',
           ),
           backgroundColor: rates != null && rates.isNotEmpty ? context.ledger.moss : context.ledger.wax,
           behavior: SnackBarBehavior.floating,
@@ -310,193 +280,83 @@ class _WealthScreenState extends State<WealthScreen> {
     }
   }
 
+  Future<void> _add([WealthAccount? a]) async {
+    if (await WealthScreen.showAddAccountSheet(context, a)) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l = context.ledger;
     final storage = StorageService.instance;
     final totalAssets = storage.totalAssets;
     final totalLiabilities = storage.totalLiabilities;
     final netWorth = storage.netWorth;
     final accounts = storage.wealthAccounts;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Money'),
-        actions: [
-          IconButton(
-            icon: _isSyncing
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.sync_rounded),
-            tooltip: 'Sync Live Currency Rates',
-            onPressed: _isSyncing ? null : _refreshSyncRates,
-          ),
-        ],
-      ),
-      body: ResponsiveContent(
-        child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
-        children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(4, 12, 4, 20),
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: context.ledger.rule)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const MonoLabel('NET WORTH · USD'),
-                const SizedBox(height: 6),
-                Figure(currencyFormat.format(netWorth), size: 44),
-                const SizedBox(height: 14),
-                const Divider(height: 1),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Assets', style: TextStyle(fontSize: 12, color: context.ledger.moss, fontWeight: FontWeight.w600)),
-                          Text(currencyFormat.format(totalAssets), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Debts', style: TextStyle(fontSize: 12, color: context.ledger.wax, fontWeight: FontWeight.w600)),
-                          Text(currencyFormat.format(totalLiabilities), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
+    return LedgerPage(
+      title: 'Money',
+      kicker: '${accounts.length} ACCOUNT${accounts.length == 1 ? '' : 'S'} · USD',
+      actions: [
+        IconButton(
+          icon: _isSyncing
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.sync_rounded),
+          tooltip: 'Update exchange rates',
+          onPressed: _isSyncing ? null : _refreshSyncRates,
+        ),
+        const SizedBox(width: 4),
+        FilledButton(onPressed: _add, child: const Text('Add')),
+      ],
+      children: [
+        const SizedBox(height: 12),
+        const MonoLabel('NET WORTH, EVERYTHING COUNTED'),
+        const SizedBox(height: 6),
+        Figure(currencyFormat.format(netWorth), size: 44),
+        FigureStrip([
+          ('Assets', currencyFormat.format(totalAssets), l.moss),
+          ('Owed', currencyFormat.format(totalLiabilities), totalLiabilities > 0 ? l.wax : null),
+        ]),
+        const SectionHead('Where it sits'),
+        _buildAssetProgressBar(
+          realEstate: storage.properties.fold(0.0, (s, p) => s + p.estimatedMarketValue),
+          liquid: storage.wealthAccounts.where((a) => a.accountType == AccountType.checking || a.accountType == AccountType.savings).fold(0.0, (s, a) => s + a.balance),
+          investments: storage.wealthAccounts.where((a) => a.accountType == AccountType.investment || a.accountType == AccountType.retirement).fold(0.0, (s, a) => s + a.balance),
+          vehicles: storage.vehicles.fold(0.0, (s, v) => s + v.estimatedValue),
+          total: totalAssets > 0 ? totalAssets : 1.0,
+        ),
+        const SectionHead('Accounts'),
+        if (accounts.isEmpty)
+          EmptyNote('No accounts recorded yet.', actionLabel: 'Add the first one', onAction: _add)
+        else
+          for (var i = 0; i < accounts.length; i++) _entry(accounts[i], first: i == 0),
+      ],
+    );
+  }
 
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Asset Allocation', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                  const SizedBox(height: 12),
-                  _buildAssetProgressBar(
-                    realEstate: storage.properties.fold(0.0, (s, p) => s + p.estimatedMarketValue),
-                    liquid: storage.wealthAccounts.where((a) => a.accountType == AccountType.checking || a.accountType == AccountType.savings).fold(0.0, (s, a) => s + a.balance),
-                    investments: storage.wealthAccounts.where((a) => a.accountType == AccountType.investment || a.accountType == AccountType.retirement).fold(0.0, (s, a) => s + a.balance),
-                    vehicles: storage.vehicles.fold(0.0, (s, v) => s + v.estimatedValue),
-                    total: totalAssets > 0 ? totalAssets : 1.0,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Accounts (${accounts.length})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              FilledButton.icon(
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add Bank'),
-                onPressed: () async {
-                  if (await WealthScreen.showAddAccountSheet(context)) setState(() {});
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          if (accounts.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(
-                  child: Column(
-                    children: [
-                      Icon(Icons.account_balance_outlined, size: 48, color: context.ledger.muted),
-                      const SizedBox(height: 8),
-                      const Text('No bank accounts added yet.'),
-                      const SizedBox(height: 8),
-                      FilledButton.tonal(
-                        onPressed: () async {
-                          if (await WealthScreen.showAddAccountSheet(context)) setState(() {});
-                        },
-                        child: const Text('Add Your First Bank'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            )
-          else
-            ...accounts.map((acc) {
-              final isDebt = acc.isLiability;
-              return Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  leading: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: isDebt ? context.ledger.wax.withAlpha(20) : context.ledger.moss.withAlpha(20),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Icon(
-                      isDebt ? Icons.credit_card_rounded : Icons.account_balance_rounded,
-                      color: isDebt ? context.ledger.wax : context.ledger.moss,
-                    ),
-                  ),
-                  title: Text(acc.institution, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  subtitle: Text('${acc.accountName} ${acc.maskedNumber} • ${acc.assignedMember}', style: const TextStyle(fontSize: 12)),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            '${isDebt ? "-" : ""}${acc.currency == 'USD' ? '\$' : '${acc.currency} '}${NumberFormat.decimalPattern().format(acc.balance.round())}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                              color: isDebt ? context.ledger.wax : context.ledger.moss,
-                            ),
-                          ),
-                        ],
-                      ),
-                      PopupMenuButton<String>(
-                        onSelected: (action) async {
-                          if (action == 'edit') {
-                            if (await WealthScreen.showAddAccountSheet(context, acc)) setState(() {});
-                          } else if (action == 'delete') {
-                            await storage.deleteWealthAccount(acc.id);
-                            setState(() {});
-                          }
-                        },
-                        itemBuilder: (ctx) => [
-                          const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                          PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: context.ledger.wax))),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
-        ],
+  Widget _entry(WealthAccount acc, {bool first = false}) {
+    final l = context.ledger;
+    final isDebt = acc.isLiability;
+    final symbol = acc.currency == 'USD' ? '\$' : '${acc.currency} ';
+    return Entry(
+      topRule: first,
+      title: acc.institution,
+      meta: [
+        acc.accountName,
+        if (acc.maskedNumber.isNotEmpty) '···· ${acc.maskedNumber.replaceAll(RegExp(r'[^0-9]'), '')}',
+        acc.assignedMember,
+      ].where((e) => e.trim().isNotEmpty).join(' · '),
+      figure: '${isDebt ? '−' : ''}$symbol${NumberFormat.decimalPattern().format(acc.balance.round())}',
+      figureColor: isDebt ? l.wax : null,
+      menu: EntryMenu(
+        onEdit: () => _add(acc),
+        onDelete: () async {
+          await StorageService.instance.deleteWealthAccount(acc.id);
+          setState(() {});
+        },
       ),
-      ),
+      children: [
+        if (acc.notes.isNotEmpty) Text(acc.notes, style: TextStyle(fontSize: 13, color: l.muted)),
+      ],
     );
   }
 
@@ -507,49 +367,41 @@ class _WealthScreenState extends State<WealthScreen> {
     required double vehicles,
     required double total,
   }) {
-    final rePct = (realEstate / total).clamp(0.0, 1.0);
-    final invPct = (investments / total).clamp(0.0, 1.0);
-    final liqPct = (liquid / total).clamp(0.0, 1.0);
-    final vehPct = (vehicles / total).clamp(0.0, 1.0);
-
+    final l = context.ledger;
+    final parts = [
+      ('Homes & land', realEstate / total, l.ink),
+      ('Investments', investments / total, l.muted),
+      ('Cash', liquid / total, l.moss),
+      ('Vehicles', vehicles / total, l.ochre),
+    ];
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: SizedBox(
-            height: 12,
-            child: Row(
-              children: [
-                if (rePct > 0) Expanded(flex: (rePct * 100).round(), child: Container(color: context.ledger.ink)),
-                if (invPct > 0) Expanded(flex: (invPct * 100).round(), child: Container(color: context.ledger.ink)),
-                if (liqPct > 0) Expanded(flex: (liqPct * 100).round(), child: Container(color: context.ledger.moss)),
-                if (vehPct > 0) Expanded(flex: (vehPct * 100).round(), child: Container(color: context.ledger.ochre)),
-              ],
-            ),
+        Container(
+          height: 8,
+          decoration: BoxDecoration(color: l.rule),
+          child: Row(
+            children: [
+              for (final p in parts)
+                if (p.$2 > 0) Expanded(flex: (p.$2.clamp(0.0, 1.0) * 1000).round().clamp(1, 1000), child: Container(color: p.$3)),
+            ],
           ),
         ),
         const SizedBox(height: 12),
         Wrap(
-          spacing: 16,
+          spacing: 20,
           runSpacing: 8,
           children: [
-            _legendItem('Real Estate (${(rePct * 100).toStringAsFixed(0)}%)', context.ledger.ink),
-            _legendItem('Investments (${(invPct * 100).toStringAsFixed(0)}%)', context.ledger.ink),
-            _legendItem('Cash / Bank (${(liqPct * 100).toStringAsFixed(0)}%)', context.ledger.moss),
-            _legendItem('Vehicles (${(vehPct * 100).toStringAsFixed(0)}%)', context.ledger.ochre),
+            for (final p in parts)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 8, height: 8, color: p.$3),
+                const SizedBox(width: 6),
+                Text('${p.$1} ', style: TextStyle(fontSize: 13, color: l.ink)),
+                Text('${(p.$2.clamp(0.0, 1.0) * 100).toStringAsFixed(0)}%',
+                    style: TextStyle(fontSize: 13, color: l.muted, fontFeatures: AppFonts.tabular)),
+              ]),
           ],
         ),
-      ],
-    );
-  }
-
-  Widget _legendItem(String label, Color color) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
       ],
     );
   }

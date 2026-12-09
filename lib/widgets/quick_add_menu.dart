@@ -14,9 +14,11 @@ class QuickAddMenu {
     final result = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
       builder: (ctx) {
         final l = ctx.ledger;
         const items = [
+          ('snap', 'Snap a document', 'Take a photo of a paper, card or ID'),
           ('property', 'A home or land', 'Address, value, tax date'),
           ('bank', 'A bank or investment account', 'Balances, loans, cards'),
           ('insurance', 'An insurance or LIC policy', 'Policy, agent, nominee'),
@@ -87,6 +89,13 @@ class QuickAddMenu {
         return await InsuranceScreen.showAddPolicySheet(context);
       case 'bill':
         return await BillsScreen.showAddBillSheet(context);
+      case 'snap':
+        return await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => const ItemDetailScreen(initialCategory: VaultCategory.document, startWithPhoto: true),
+              ),
+            ) ??
+            false;
       case 'document':
         return await Navigator.of(context).push<bool>(
               MaterialPageRoute(builder: (_) => const ItemDetailScreen(initialCategory: VaultCategory.document)),

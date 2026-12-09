@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../models/vault_item.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
+import '../theme/appearance.dart';
 import 'family_sharing_screen.dart';
 import 'lock_screen.dart';
 
@@ -108,7 +109,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Clipboard.setData(ClipboardData(text: jsonStr));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Full Vault backup copied to clipboard! Save it securely.'),
+        content: Text('Vault backup copied. Keep it somewhere safe.'),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -137,7 +138,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Live Valuation APIs'),
+          title: const Text('Valuation keys'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -176,7 +177,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   controller: zipCtrl,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
-                    labelText: 'Default ZIP Code (Optional, for Vehicle Pricing)',
+                    labelText: 'ZIP code for vehicle prices (optional)',
                     hintText: 'e.g. 78704',
                     border: OutlineInputBorder(),
                   ),
@@ -204,7 +205,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   );
                 }
               },
-              child: const Text('Save Keys'),
+              child: const Text('Save keys'),
             ),
           ],
         ),
@@ -222,7 +223,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Vault Settings'),
+        title: const Text('Settings'),
       ),
       body: ResponsiveContent(
         child: ListView(
@@ -236,7 +237,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Vault Summary', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                  Text('What the vault holds', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -262,7 +263,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 ListTile(
                   leading: const Icon(Icons.family_restroom_rounded),
-                  title: const Text('Family Sharing'),
+                  title: const Text('Family sharing'),
                   subtitle: const Text('Invite family and share chosen records, end-to-end encrypted'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context)
@@ -289,7 +290,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.lock_clock_outlined),
-                  title: const Text('Lock Vault Now'),
+                  title: const Text('Lock the vault now'),
                   subtitle: const Text('Immediately lock and require your passphrase to re-enter'),
                   trailing: Icon(Icons.lock_rounded, color: context.ledger.ochre),
                   onTap: _lockNow,
@@ -300,7 +301,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 20),
 
           // Backup & Data
-          Text('Data Management & Backup', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
+          Text('Data and backup', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
           const SizedBox(height: 8),
           Card(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -317,7 +318,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 ListTile(
                   leading: Icon(Icons.table_view_outlined, color: context.ledger.moss),
-                  title: const Text('Export to CSV / Google Sheets'),
+                  title: const Text('Export as CSV for Google Sheets'),
                   subtitle: const Text('Copy full spreadsheet records to clipboard'),
                   trailing: const Icon(Icons.copy_rounded),
                   onTap: _exportJsonBackup,
@@ -325,20 +326,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(height: 1),
                 ListTile(
                   leading: Icon(Icons.cleaning_services_rounded, color: context.ledger.wax),
-                  title: const Text('Clear All Data & Start Fresh'),
+                  title: const Text('Clear everything and start again'),
                   subtitle: const Text('Erase all vault records and reset to an empty vault'),
                   onTap: () async {
                     final confirm = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
-                        title: const Text('Clear All Data?'),
+                        title: const Text('Clear everything?'),
                         content: const Text('This will erase all current vault items, vehicles, properties, and accounts so you can start completely fresh.'),
                         actions: [
                           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
                           FilledButton(
                             style: FilledButton.styleFrom(backgroundColor: context.ledger.wax),
                             onPressed: () => Navigator.of(ctx).pop(true),
-                            child: const Text('Clear Everything'),
+                            child: const Text('Clear everything'),
                           ),
                         ],
                       ),
@@ -368,7 +369,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 ListTile(
                   leading: Icon(Icons.auto_graph_rounded, color: context.ledger.ink),
-                  title: const Text('Live Valuation APIs (RentCast / MarketCheck)'),
+                  title: const Text('Valuation keys (RentCast, MarketCheck)'),
                   subtitle: Text(
                     StorageService.instance.rentcastApiKey.isNotEmpty || StorageService.instance.marketcheckApiKey.isNotEmpty
                         ? 'Configured: ${[
@@ -381,14 +382,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: _configureValuationApisDialog,
                 ),
                 const Divider(height: 1),
-                SwitchListTile(
-                  secondary: Icon(_isDarkMode ? Icons.dark_mode_outlined : Icons.light_mode_outlined),
-                  title: const Text('Dark Mode'),
-                  value: _isDarkMode,
-                  onChanged: (val) {
-                    setState(() => _isDarkMode = val);
-                    widget.onThemeToggle();
-                  },
+                const ListTile(leading: Icon(Icons.contrast), title: Text('Appearance')),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Align(alignment: Alignment.centerLeft, child: AppearancePicker()),
+                ),
+                const ListTile(title: Text('Text size'), subtitle: Text('On top of your phone’s own text size')),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Align(alignment: Alignment.centerLeft, child: TextSizePicker()),
                 ),
               ],
             ),

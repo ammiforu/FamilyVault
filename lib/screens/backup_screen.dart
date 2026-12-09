@@ -288,7 +288,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 );
               }
             },
-            child: const Text('Restore Vault'),
+            child: const Text('Restore vault'),
           ),
         ],
       ),
@@ -300,7 +300,7 @@ class _BackupScreenState extends State<BackupScreen> {
     Clipboard.setData(ClipboardData(text: csv));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('All Family Data (Wealth, Vehicles, Properties, Receipts, Passwords) copied in CSV format! Ready for Google Sheets.'),
+        content: Text('Everything is copied as CSV, ready to paste into Google Sheets.'),
         backgroundColor: context.ledger.moss,
         duration: Duration(seconds: 4),
         behavior: SnackBarBehavior.floating,
@@ -313,7 +313,7 @@ class _BackupScreenState extends State<BackupScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Smart Google Sheets Import'),
+        title: const Text('Import from Google Sheets'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -327,7 +327,7 @@ class _BackupScreenState extends State<BackupScreen> {
               controller: textCtrl,
               maxLines: 8,
               decoration: const InputDecoration(
-                hintText: 'Paste Google Sheet CSV rows here...',
+                hintText: 'Paste rows from a Google Sheet here',
                 border: OutlineInputBorder(),
               ),
               style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
@@ -353,7 +353,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 );
               }
             },
-            child: const Text('Import Rows'),
+            child: const Text('Import rows'),
           ),
         ],
       ),
@@ -445,7 +445,7 @@ class _BackupScreenState extends State<BackupScreen> {
           const SizedBox(height: 20),
 
           // CLOUD BACKUP OPTIONS
-          Text('Personal Cloud Sync (Google Drive / iCloud)', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
+          Text('Your own cloud (Google Drive, iCloud)', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
           const SizedBox(height: 8),
           Card(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -453,7 +453,7 @@ class _BackupScreenState extends State<BackupScreen> {
               children: [
                 ListTile(
                   leading: Icon(Icons.cloud_upload_outlined, color: context.ledger.ink),
-                  title: const Text('Export Encrypted Backup File'),
+                  title: const Text('Export an encrypted backup'),
                   subtitle: const Text('AES-256 encrypted .fvbackup with all data and document photos'),
                   trailing: _working
                       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -463,7 +463,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 const Divider(height: 1),
                 ListTile(
                   leading: Icon(Icons.cloud_download_outlined, color: context.ledger.ink),
-                  title: const Text('Restore Encrypted Backup File'),
+                  title: const Text('Restore an encrypted backup'),
                   subtitle: const Text('Pick a .fvbackup file from Drive, iCloud or this device'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: _working ? null : _restoreEncryptedBackup,
@@ -482,7 +482,7 @@ class _BackupScreenState extends State<BackupScreen> {
           const SizedBox(height: 20),
 
           // GOOGLE SHEETS FULL INTEGRATION
-          Text('Google Sheets & Spreadsheet Sync', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
+          Text('Spreadsheets', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
           const SizedBox(height: 8),
           Card(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -490,7 +490,7 @@ class _BackupScreenState extends State<BackupScreen> {
               children: [
                 ListTile(
                   leading: Icon(Icons.file_download_outlined, color: context.ledger.moss),
-                  title: const Text('Export Everything to CSV'),
+                  title: const Text('Export everything as CSV'),
                   subtitle: const Text('Wealth, Vehicles, Properties, Receipts & Passwords'),
                   trailing: const Icon(Icons.copy_rounded),
                   onTap: _exportCsvDialog,
@@ -498,7 +498,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 const Divider(height: 1),
                 ListTile(
                   leading: Icon(Icons.auto_awesome_rounded, color: context.ledger.ochre),
-                  title: const Text('Smart Import from Google Sheets'),
+                  title: const Text('Import from Google Sheets'),
                   subtitle: const Text('Intelligently parses & distributes columns to modules'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: _importSmartCsvDialog,

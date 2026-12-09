@@ -10,19 +10,19 @@ enum VaultCategory {
   String get displayName {
     switch (this) {
       case VaultCategory.login:
-        return 'Accounts & Logins';
+        return 'Accounts & logins';
       case VaultCategory.card:
-        return 'Banking & Cards';
+        return 'Banking & cards';
       case VaultCategory.document:
-        return 'Passports, Visas & IDs';
+        return 'Passports, visas & IDs';
       case VaultCategory.legal:
-        return 'Wills & Legal Documents';
+        return 'Wills & legal documents';
       case VaultCategory.emergency:
         return 'Emergency (ICE)';
       case VaultCategory.wifi:
-        return 'Wi-Fi & Home Codes';
+        return 'Wi-Fi & home codes';
       case VaultCategory.note:
-        return 'Secure Notes';
+        return 'Secure notes';
     }
   }
 

@@ -13,6 +13,8 @@ import '../sharing/sharing_backend.dart';
 import '../sharing/sharing_crypto.dart';
 import '../sharing/sharing_service.dart';
 import '../sharing/supabase_sharing_backend.dart';
+import '../theme/app_theme.dart';
+import '../widgets/ledger.dart';
 
 /// Sign in, unlock the sharing key, manage family members and invites, and
 /// see records shared with you.
@@ -92,50 +94,62 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.ledger;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Family sharing'),
-        actions: [
-          if (_svc.isUnlocked) IconButton(icon: const Icon(Icons.refresh_rounded), onPressed: _refresh),
-          if (_svc.user != null)
-            IconButton(
-              tooltip: 'Sign out',
-              icon: const Icon(Icons.logout_rounded),
-              onPressed: () => _run(() async {
-                _svc.lock();
-                await _svc.backend.signOut();
-                _codeSent = false;
-                _hasKeys = null;
-                _code.clear();
-                _email.clear();
-              }),
+      body: SafeArea(
+        child: ResponsiveContent(
+          maxWidth: 760,
+          child: AbsorbPointer(
+            absorbing: _busy,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+              children: [
+                PageTitle(
+                  'Family',
+                  actions: [
+                    if (_svc.isUnlocked)
+                      IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh_rounded), onPressed: _refresh),
+                    if (_svc.user != null)
+                      TextButton(
+                        onPressed: () => _run(() async {
+                          _svc.lock();
+                          await _svc.backend.signOut();
+                          _codeSent = false;
+                          _hasKeys = null;
+                          _code.clear();
+                          _email.clear();
+                        }),
+                        child: const Text('Sign out'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                SizedBox(height: 2, child: _busy ? const LinearProgressIndicator() : null),
+                const SizedBox(height: 8),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(_error!, style: TextStyle(color: l.wax)),
+                  ),
+                ..._body(context),
+              ],
             ),
-        ],
-      ),
-      body: AbsorbPointer(
-        absorbing: _busy,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            if (_busy) const LinearProgressIndicator(),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              ),
-            ..._body(context),
-          ],
+          ),
         ),
       ),
     );
   }
 
+  Widget _lede(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 20),
+        child: Text(text, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: context.ledger.muted)),
+      );
+
   List<Widget> _body(BuildContext context) {
     if (!SupabaseConfig.isSet) {
-      return const [
-        Text('Sharing is not set up in this build.'),
-        SizedBox(height: 8),
-        Text('Build the app with --dart-define=SUPABASE_URL=... and '
+      return [
+        _lede('Sharing is not set up in this build.'),
+        const Text('Build the app with --dart-define=SUPABASE_URL=... and '
             '--dart-define=SUPABASE_ANON_KEY=... (see docs/SHARING.md).'),
       ];
     }
@@ -145,16 +159,15 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
   }
 
   List<Widget> _signIn() => [
-        const Text('Sign in with your email to share records with your family. '
+        _lede('Sign in with your email to share records with your family. '
             'Everything you share is encrypted on this device before it is uploaded.'),
-        const SizedBox(height: 16),
         TextField(
           controller: _email,
           keyboardType: TextInputType.emailAddress,
           decoration: const InputDecoration(labelText: 'Email'),
         ),
         if (_codeSent) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           TextField(
             controller: _code,
             keyboardType: TextInputType.number,
@@ -162,17 +175,20 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
           ),
         ],
         const SizedBox(height: 16),
-        FilledButton(
-          onPressed: () => _run(() async {
-            if (!_codeSent) {
-              await _svc.backend.sendSignInCode(_email.text);
-              _codeSent = true;
-            } else {
-              await _svc.backend.verifySignInCode(_email.text, _code.text);
-              _hasKeys = await _svc.hasKeys();
-            }
-          }),
-          child: Text(_codeSent ? 'Sign in' : 'Email me a code'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton(
+            onPressed: () => _run(() async {
+              if (!_codeSent) {
+                await _svc.backend.sendSignInCode(_email.text);
+                _codeSent = true;
+              } else {
+                await _svc.backend.verifySignInCode(_email.text, _code.text);
+                _hasKeys = await _svc.hasKeys();
+              }
+            }),
+            child: Text(_codeSent ? 'Sign in' : 'Email me a code'),
+          ),
         ),
         if (_codeSent)
           TextButton(
@@ -188,106 +204,110 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
   List<Widget> _unlock() {
     final firstTime = _hasKeys == false;
     return [
-      Text(firstTime
+      _lede(firstTime
           ? 'Choose a sharing passphrase. It protects your sharing key and is needed on each new device. '
               'If you forget it, records shared with you cannot be recovered.'
           : 'Enter your sharing passphrase to unlock shared records.'),
-      const SizedBox(height: 16),
-      if (firstTime)
+      if (firstTime) ...[
         TextField(controller: _name, decoration: const InputDecoration(labelText: 'Your name (shown to family)')),
+        const SizedBox(height: 12),
+      ],
       TextField(
         controller: _passphrase,
         obscureText: true,
         decoration: const InputDecoration(labelText: 'Sharing passphrase (10+ characters)'),
       ),
       const SizedBox(height: 16),
-      FilledButton(
-        onPressed: () async {
-          await _run(() => _svc.setUpOrUnlock(passphrase: _passphrase.text, displayName: _name.text.trim()));
-          _passphrase.clear();
-          if (_svc.isUnlocked) {
-            await _refresh();
-            _syncSwitch();
-          }
-        },
-        child: Text(firstTime ? 'Create my sharing key' : 'Unlock'),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: FilledButton(
+          onPressed: () async {
+            await _run(() => _svc.setUpOrUnlock(passphrase: _passphrase.text, displayName: _name.text.trim()));
+            _passphrase.clear();
+            if (_svc.isUnlocked) {
+              await _refresh();
+              _syncSwitch();
+            }
+          },
+          child: Text(firstTime ? 'Create my sharing key' : 'Unlock'),
+        ),
       ),
     ];
   }
 
   List<Widget> _unlocked(BuildContext context) {
-    final theme = Theme.of(context);
+    final l = context.ledger;
     final me = _svc.user!;
     final isOwner = _family?.ownerId == me.id;
     return [
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.verified_user_outlined),
-          title: Text(me.email),
-          subtitle: Text('Your safety code: $_mySafetyCode\n'
-              'Family members can compare this with what their app shows for you.'
-              '${SupabaseConfig.activeUrl != null ? '\nServer: ${SupabaseConfig.activeUrl}' : ''}'),
-          isThreeLine: true,
-        ),
+      LedgerRow(
+        topRule: true,
+        lead: Monogram(me.email),
+        leadWidth: 52,
+        title: me.email,
+        note: 'Your safety code. Family members can compare it with what their app shows for you.'
+            '${SupabaseConfig.activeUrl != null ? '\nServer: ${SupabaseConfig.activeUrl}' : ''}',
+        trailing: MonoLabel(_mySafetyCode, color: l.ink, size: 13),
       ),
       if (_myInvites.isNotEmpty) ...[
-        _section(theme, 'Invitations for you'),
+        const SectionHead('Invitations for you'),
         for (final inv in _myInvites)
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.mail_outline_rounded),
-              title: const Text('You were invited to a family'),
-              trailing: FilledButton(
-                onPressed: () async {
-                  await _run(() => _svc.backend.acceptInvite(inv.id));
-                  await _refresh();
-                },
-                child: const Text('Join'),
-              ),
+          LedgerRow(
+            topRule: inv == _myInvites.first,
+            title: 'You were invited to a family',
+            trailing: FilledButton(
+              onPressed: () async {
+                await _run(() => _svc.backend.acceptInvite(inv.id));
+                await _refresh();
+              },
+              child: const Text('Join'),
             ),
           ),
       ],
-      _section(theme, 'Family members'),
+      const SectionHead('Family members'),
       for (final m in _members)
-        Card(
-          child: ListTile(
-            leading: Icon(m.role == 'owner' ? Icons.star_rounded : Icons.person_outline_rounded),
-            title: Text(Shareables.memberName(m) + (m.userId == me.id ? ' (you)' : '')),
-            subtitle: FutureBuilder<String>(
-              future: SharingCrypto.safetyCode(Uint8List.fromList(base64.decode(m.publicKey))),
-              builder: (_, s) => Text('${m.email}\nSafety code: ${s.data ?? '...'}'),
-            ),
-            isThreeLine: true,
-            trailing: isOwner && m.userId != me.id
-                ? IconButton(
-                    tooltip: 'Remove from family',
-                    icon: const Icon(Icons.person_remove_outlined),
-                    onPressed: () async {
-                      await _run(() => _svc.backend.removeMember(_family!.id, m.userId));
-                      await _refresh();
-                    },
-                  )
-                : null,
+        LedgerRow(
+          topRule: m == _members.first,
+          lead: Monogram(Shareables.memberName(m)),
+          leadWidth: 52,
+          title: Shareables.memberName(m) + (m.userId == me.id ? ' (you)' : '') + (m.role == 'owner' ? ' · owner' : ''),
+          note: m.email,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FutureBuilder<String>(
+                future: SharingCrypto.safetyCode(Uint8List.fromList(base64.decode(m.publicKey))),
+                builder: (_, s) => MonoLabel(s.data ?? '…'),
+              ),
+              if (isOwner && m.userId != me.id)
+                IconButton(
+                  tooltip: 'Remove from family',
+                  icon: Icon(Icons.person_remove_outlined, color: l.muted),
+                  onPressed: () async {
+                    await _run(() => _svc.backend.removeMember(_family!.id, m.userId));
+                    await _refresh();
+                  },
+                ),
+            ],
           ),
         ),
       for (final inv in _sentInvites)
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.hourglass_empty_rounded),
-            title: Text(inv.email),
-            subtitle: const Text('Invited, has not joined yet'),
-            trailing: IconButton(
-              tooltip: 'Cancel invite',
-              icon: const Icon(Icons.close_rounded),
-              onPressed: () async {
-                await _run(() => _svc.backend.revokeInvite(inv.id));
-                await _refresh();
-              },
-            ),
+        LedgerRow(
+          lead: Monogram(inv.email),
+          leadWidth: 52,
+          title: inv.email,
+          note: 'Invited, has not joined yet',
+          trailing: IconButton(
+            tooltip: 'Cancel invite',
+            icon: Icon(Icons.close_rounded, color: l.muted),
+            onPressed: () async {
+              await _run(() => _svc.backend.revokeInvite(inv.id));
+              await _refresh();
+            },
           ),
         ),
       if (isOwner) ...[
-        const SizedBox(height: 8),
+        const SizedBox(height: 16),
         Row(children: [
           Expanded(
             child: TextField(
@@ -296,8 +316,8 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
               decoration: const InputDecoration(labelText: 'Invite by email'),
             ),
           ),
-          const SizedBox(width: 8),
-          FilledButton(
+          const SizedBox(width: 12),
+          OutlinedButton(
             onPressed: () async {
               await _run(() => _svc.backend.inviteByEmail(_family!.id, _inviteEmail.text));
               _inviteEmail.clear();
@@ -306,71 +326,58 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
             child: const Text('Invite'),
           ),
         ]),
-        const Padding(
-          padding: EdgeInsets.only(top: 6),
-          child: Text('They join by signing in to FamilyVault with that email.', style: TextStyle(fontSize: 12)),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text('They join by signing in to FamilyVault with that email.', style: TextStyle(fontSize: 12.5, color: l.muted)),
         ),
       ],
       for (final (fam, members) in _joined) ...[
-        _section(theme, '${_nameIn(members, fam.ownerId) ?? 'A'}\'s family (you joined)'),
-        for (final m in members)
-          Card(
-            child: ListTile(
-              leading: Icon(m.role == 'owner' ? Icons.star_rounded : Icons.person_outline_rounded),
-              title: Text(Shareables.memberName(m) + (m.userId == me.id ? ' (you)' : '')),
-              subtitle: FutureBuilder<String>(
-                future: SharingCrypto.safetyCode(Uint8List.fromList(base64.decode(m.publicKey))),
-                builder: (_, s) => Text('${m.email}\nSafety code: ${s.data ?? '...'}'),
-              ),
-              isThreeLine: true,
-            ),
+        SectionHead('${_nameIn(members, fam.ownerId) ?? 'A'}’s family (you joined)'),
+        for (var i = 0; i < members.length; i++)
+          LedgerRow(
+            topRule: i == 0,
+            lead: Monogram(Shareables.memberName(members[i])),
+            title: Shareables.memberName(members[i]) + (members[i].userId == me.id ? ' (you)' : '') + (members[i].role == 'owner' ? ' · owner' : ''),
+            note: members[i].email,
           ),
       ],
-      _section(theme, 'Shared with me'),
-      if (_sharedWithMe.isEmpty) const Text('Nothing yet.'),
+      const SectionHead('Shared with me'),
+      if (_sharedWithMe.isEmpty) const EmptyNote('Nothing shared with you yet.'),
       for (final r in _sharedWithMe)
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.folder_shared_outlined),
-            title: Text(r.payload.title),
-            subtitle: Text('${Shareables.typeLabel(r.payload.type)} from ${_ownerName(r.ownerId)}'),
-            onTap: () => _showRecord(r),
-          ),
+        LedgerRow(
+          topRule: r == _sharedWithMe.first,
+          title: r.payload.title,
+          note: '${Shareables.typeLabel(r.payload.type)} from ${_ownerName(r.ownerId)}',
+          showChevron: true,
+          onTap: () => _showRecord(r),
         ),
-      _section(theme, 'Shared by me'),
-      if (_sharedByMe.isEmpty) const Text('Nothing yet.'),
-      for (final r in _sharedByMe)
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.share_outlined),
-            title: Text(r.payload.title),
-            subtitle: Text(Shareables.typeLabel(r.payload.type)),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () async {
-              await showShareSheet(context, r.payload);
+      SectionHead(
+        'Shared by me',
+        trailing: TextButton(
+          onPressed: () async {
+            final picked = await _pickLocalRecord();
+            if (picked != null && mounted) {
+              await showShareSheet(this.context, picked);
               await _refresh();
-            },
-          ),
+            }
+          },
+          child: const Text('Share a record'),
         ),
-      const SizedBox(height: 16),
-      OutlinedButton.icon(
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Share a record'),
-        onPressed: () async {
-          final picked = await _pickLocalRecord();
-          if (picked != null && mounted) {
-            await showShareSheet(context, picked);
-            await _refresh();
-          }
-        },
       ),
+      if (_sharedByMe.isEmpty) const EmptyNote('You have not shared anything yet.'),
+      for (final r in _sharedByMe)
+        LedgerRow(
+          topRule: r == _sharedByMe.first,
+          title: r.payload.title,
+          note: Shareables.typeLabel(r.payload.type),
+          showChevron: true,
+          onTap: () async {
+            await showShareSheet(context, r.payload);
+            await _refresh();
+          },
+        ),
     ];
   }
-
-  Widget _section(ThemeData theme, String title) => Padding(
-        padding: const EdgeInsets.only(top: 20, bottom: 8),
-        child: Text(title, style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
-      );
 
   String _ownerName(String uid) =>
       _nameIn([..._members, for (final (_, ms) in _joined) ...ms], uid) ?? 'a family member';
@@ -396,7 +403,7 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
     return showModalBottomSheet<SharedPayload>(
       context: context,
       builder: (ctx) => ListView(children: [
-        const ListTile(title: Text('Pick a record to share')),
+        const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 8), child: SheetTitle('Pick a record to share')),
         if (all.isEmpty) const ListTile(title: Text('Add a record to your vault first.')),
         for (final p in all)
           ListTile(
@@ -415,7 +422,7 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
       builder: (ctx) => DraggableScrollableSheet(
         expand: false,
         builder: (_, scroll) => ListView(controller: scroll, padding: const EdgeInsets.all(20), children: [
-          Text(r.payload.title, style: Theme.of(ctx).textTheme.titleLarge),
+          SheetTitle(r.payload.title),
           Text('Shared by ${_ownerName(r.ownerId)} (read only)'),
           const SizedBox(height: 12),
           for (final (label, value) in Shareables.displayRows(r.payload))
@@ -449,9 +456,12 @@ Future<void> showShareSheet(BuildContext context, SharedPayload payload) async {
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSheet) => ListView(shrinkWrap: true, children: [
-        ListTile(
-          title: Text('Share "${payload.title}"'),
-          subtitle: const Text('Only the people you tick can open it.'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SheetTitle('Share "${payload.title}"'),
+            const Text('Only the people you tick can open it.'),
+          ]),
         ),
         if (members.isEmpty) const ListTile(title: Text('Invite family members first.')),
         for (final m in members)

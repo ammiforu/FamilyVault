@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ledger.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -39,27 +40,18 @@ class WarrantyScreen extends StatefulWidget {
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
             left: 20,
             right: 20,
-            top: 16,
+            top: 0,
           ),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      isEdit ? 'Edit Receipt & Warranty' : 'Add Receipt & Warranty',
-                      style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 24),
-                    ),
-                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(ctx).pop(false)),
-                  ],
-                ),
+                SheetTitle(isEdit ? 'Edit receipt' : 'Add a receipt or warranty', onClose: () => Navigator.of(ctx).pop(false)),
                 const SizedBox(height: 10),
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Product / Item Name *', hintText: 'e.g. 65" TV, Laptop, Washer', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'What you bought', hintText: 'e.g. TV, laptop, washing machine', border: OutlineInputBorder()),
                 ),
                 const SizedBox(height: 10),
                 Wrap(
@@ -79,7 +71,7 @@ class WarrantyScreen extends StatefulWidget {
                     Expanded(
                       child: TextField(
                         controller: storeCtrl,
-                        decoration: const InputDecoration(labelText: 'Store / Merchant', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(labelText: 'Shop', border: OutlineInputBorder()),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -87,7 +79,7 @@ class WarrantyScreen extends StatefulWidget {
                       child: TextField(
                         controller: priceCtrl,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(labelText: 'Price Paid', prefixText: '\$ ', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(labelText: 'Price paid', prefixText: '\$ ', border: OutlineInputBorder()),
                       ),
                     ),
                   ],
@@ -95,7 +87,7 @@ class WarrantyScreen extends StatefulWidget {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    const Text('Warranty: ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    Text('Warranty ', style: TextStyle(fontSize: 13, color: context.ledger.muted)),
                     const SizedBox(width: 6),
                     ...[12, 24, 36, 60].map((m) {
                       return Padding(
@@ -115,7 +107,7 @@ class WarrantyScreen extends StatefulWidget {
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.camera_alt_outlined),
-                        label: const Text('Scan Receipt'),
+                        label: const Text('Take a photo'),
                         onPressed: () async {
                           final file = await picker.pickImage(source: ImageSource.camera, imageQuality: 80);
                           if (file != null) setModalState(() => imagePath = file.path);
@@ -126,7 +118,7 @@ class WarrantyScreen extends StatefulWidget {
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.photo_library_outlined),
-                        label: const Text('From Gallery'),
+                        label: const Text('From gallery'),
                         onPressed: () async {
                           final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
                           if (file != null) setModalState(() => imagePath = file.path);
@@ -146,20 +138,20 @@ class WarrantyScreen extends StatefulWidget {
                 ],
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
-                  title: const Text('Optional Serial #, Date & Notes', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  title: const Text('Serial number, date and notes (optional)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                   children: [
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        Expanded(child: TextField(controller: serialCtrl, decoration: const InputDecoration(labelText: 'Serial Number', border: OutlineInputBorder()))),
+                        Expanded(child: TextField(controller: serialCtrl, decoration: const InputDecoration(labelText: 'Serial number', border: OutlineInputBorder()))),
                         const SizedBox(width: 10),
-                        Expanded(child: TextField(controller: receiptCtrl, decoration: const InputDecoration(labelText: 'Order / Receipt #', border: OutlineInputBorder()))),
+                        Expanded(child: TextField(controller: receiptCtrl, decoration: const InputDecoration(labelText: 'Order or receipt number', border: OutlineInputBorder()))),
                       ],
                     ),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.calendar_today_rounded, color: context.ledger.ink),
-                      title: Text('Purchased: ${DateFormat.yMMMd().format(purchaseDate)}'),
+                      title: Text('Bought ${DateFormat.yMMMd().format(purchaseDate)}'),
                       trailing: TextButton(
                         onPressed: () async {
                           final picked = await showDatePicker(
@@ -175,7 +167,7 @@ class WarrantyScreen extends StatefulWidget {
                     ),
                     TextField(controller: catCtrl, decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder())),
                     const SizedBox(height: 8),
-                    TextField(controller: memberCtrl, decoration: const InputDecoration(labelText: 'Family Member', border: OutlineInputBorder())),
+                    TextField(controller: memberCtrl, decoration: const InputDecoration(labelText: 'Whose it is', border: OutlineInputBorder())),
                     const SizedBox(height: 8),
                     TextField(controller: notesCtrl, decoration: const InputDecoration(labelText: 'Notes', border: OutlineInputBorder())),
                   ],
@@ -183,13 +175,8 @@ class WarrantyScreen extends StatefulWidget {
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                    ),
-                    icon: const Icon(Icons.receipt_long_rounded),
-                    label: Text(isEdit ? 'Save Changes' : 'Save Receipt & Warranty', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: FilledButton(
+                      child: Text(isEdit ? 'Save changes' : 'Save receipt'),
                     onPressed: () async {
                       if (nameCtrl.text.trim().isEmpty) return;
                       const uuid = Uuid();
@@ -239,15 +226,20 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
     if (text.isEmpty) return;
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$label copied to clipboard!'), behavior: SnackBarBehavior.floating),
+      SnackBar(content: Text('$label copied'), behavior: SnackBarBehavior.floating),
     );
   }
 
 
+  Future<void> _add([WarrantyReceipt? w]) async {
+    if (await WarrantyScreen.showAddWarrantySheet(context, w)) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final warranties = StorageService.instance.warranties.where((w) {
+    final l = context.ledger;
+    final all = StorageService.instance.warranties;
+    final warranties = all.where((w) {
       final q = _searchQuery.toLowerCase();
       if (q.isEmpty) return true;
       return w.itemName.toLowerCase().contains(q) ||
@@ -256,238 +248,80 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
           w.category.toLowerCase().contains(q);
     }).toList();
 
-    final activeCount = warranties.where((w) => !w.isExpired).length;
-    final totalInsuredValue = warranties.fold(0.0, (s, w) => s + w.price);
+    final activeCount = all.where((w) => !w.isExpired).length;
+    final totalValue = all.fold(0.0, (s, w) => s + w.price);
+    final day = DateFormat('d MMM yyyy');
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Receipts & Warranties'),
-      ),
-      body: Column(
-        children: [
-          // SUMMARY
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: context.ledger.ink.withAlpha(25),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: context.ledger.ink.withAlpha(80)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+    return LedgerPage(
+      title: 'Receipts & warranties',
+      kicker: '${all.length} RECEIPT${all.length == 1 ? '' : 'S'} · $activeCount UNDER WARRANTY',
+      actions: [FilledButton(onPressed: _add, child: const Text('Add'))],
+      children: [
+        FigureStrip([
+          ('Still covered', '$activeCount', l.moss),
+          ('Value of receipts', currencyFormat.format(totalValue), null),
+        ]),
+        const SizedBox(height: 16),
+        if (all.isNotEmpty)
+          TextField(
+            decoration: InputDecoration(
+              hintText: 'Search by item, shop or serial number',
+              prefixIcon: const Icon(Icons.search_rounded),
+              isDense: true,
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(icon: const Icon(Icons.clear), onPressed: () => setState(() => _searchQuery = ''))
+                  : null,
+            ),
+            onChanged: (val) => setState(() => _searchQuery = val),
+          ),
+        const SizedBox(height: 8),
+        if (warranties.isEmpty)
+          EmptyNote(
+            all.isEmpty ? 'No receipts kept yet.' : 'Nothing matches that search.',
+            actionLabel: all.isEmpty ? 'Add the first receipt' : null,
+            onAction: all.isEmpty ? _add : null,
+          )
+        else
+          for (var i = 0; i < warranties.length; i++)
+            Builder(builder: (context) {
+              final item = warranties[i];
+              final daysLeft = item.daysUntilWarrantyExpires;
+              final (text, color) = item.isExpired
+                  ? ('Warranty ended ${day.format(item.warrantyExpiryDate)}', l.wax)
+                  : daysLeft <= 30
+                      ? ('Warranty ends in $daysLeft days', l.ochre)
+                      : ('Covered until ${day.format(item.warrantyExpiryDate)}', l.moss);
+              return Entry(
+                topRule: i == 0,
+                title: item.itemName,
+                meta: [item.storeMerchant, item.category].where((e) => e.trim().isNotEmpty).join(' · '),
+                figure: currencyFormat.format(item.price),
+                menu: EntryMenu(
+                  onEdit: () => _add(item),
+                  onDelete: () async {
+                    await StorageService.instance.deleteWarranty(item.id);
+                    setState(() {});
+                  },
+                ),
                 children: [
-                  Column(
-                    children: [
-                      Text('Active Warranties', style: TextStyle(fontSize: 12, color: context.ledger.ink, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 2),
-                      Text('$activeCount Active', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                  StatusWord(text, color),
+                  const SizedBox(height: 10),
+                  Facts(
+                    [
+                      ('Bought', day.format(item.purchaseDate)),
+                      ('Serial no.', item.serialNumber),
                     ],
+                    copyable: const {'Serial no.'},
+                    onCopy: (label, value) => _copy(value, 'Serial number'),
                   ),
-                  Container(width: 1, height: 30, color: theme.colorScheme.outlineVariant),
-                  Column(
-                    children: [
-                      Text('Total Covered Value', style: TextStyle(fontSize: 12, color: context.ledger.moss, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 2),
-                      Text(currencyFormat.format(totalInsuredValue), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: context.ledger.moss)),
-                    ],
-                  ),
+                  if (item.notes.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(item.notes, style: TextStyle(fontSize: 13, color: l.muted)),
+                  ],
                 ],
-              ),
-            ),
-          ),
-
-          // Search Bar
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'Search receipts, serial numbers, stores...',
-                prefixIcon: const Icon(Icons.search_rounded),
-                filled: true,
-                isDense: true,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide.none),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(icon: const Icon(Icons.clear), onPressed: () => setState(() => _searchQuery = ''))
-                    : null,
-              ),
-              onChanged: (val) => setState(() => _searchQuery = val),
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          // LIST
-          Expanded(
-            child: warranties.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.receipt_outlined, size: 64, color: context.ledger.muted),
-                        const SizedBox(height: 8),
-                        const Text('No receipts found.'),
-                        TextButton(
-                          onPressed: () async {
-                            if (await WarrantyScreen.showAddWarrantySheet(context)) setState(() {});
-                          },
-                          child: const Text('Add Product Receipt'),
-                        ),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
-                    itemCount: warranties.length,
-                    itemBuilder: (ctx, index) {
-                      final item = warranties[index];
-                      final isExpired = item.isExpired;
-                      final daysLeft = item.daysUntilWarrantyExpires;
-
-                      Color badgeColor = context.ledger.moss;
-                      String badgeText = '$daysLeft days left';
-                      if (isExpired) {
-                        badgeColor = context.ledger.wax;
-                        badgeText = 'Expired';
-                      } else if (daysLeft <= 30) {
-                        badgeColor = context.ledger.ochre;
-                        badgeText = 'Expires soon ($daysLeft d)';
-                      }
-
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(6),
-                          side: BorderSide(color: theme.colorScheme.outlineVariant.withAlpha(80)),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(10),
-                                    decoration: BoxDecoration(
-                                      color: context.ledger.ink.withAlpha(25),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Icon(Icons.receipt_long_rounded, color: context.ledger.ink, size: 24),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(item.itemName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                                        Text('${item.storeMerchant} • ${item.category}', style: theme.textTheme.bodySmall),
-                                      ],
-                                    ),
-                                  ),
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Text(
-                                        currencyFormat.format(item.price),
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: badgeColor.withAlpha(30),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          badgeText,
-                                          style: TextStyle(color: badgeColor, fontSize: 11, fontWeight: FontWeight.bold),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                              const Divider(height: 20),
-
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'Purchased: ${DateFormat.yMMMd().format(item.purchaseDate)}',
-                                    style: TextStyle(fontSize: 12, color: context.ledger.muted),
-                                  ),
-                                  Text(
-                                    'Expiry: ${DateFormat.yMMMd().format(item.warrantyExpiryDate)}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: isExpired ? context.ledger.wax : null,
-                                    ),
-                                  ),
-                                ],
-                              ),
-
-                              if (item.serialNumber.isNotEmpty) ...[
-                                const SizedBox(height: 6),
-                                Row(
-                                  children: [
-                                    Text('S/N: ', style: TextStyle(fontSize: 12, color: context.ledger.muted)),
-                                    Text(item.serialNumber, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-                                    IconButton(
-                                      icon: const Icon(Icons.copy_rounded, size: 14),
-                                      visualDensity: VisualDensity.compact,
-                                      onPressed: () => _copy(item.serialNumber, 'Serial number'),
-                                    ),
-                                  ],
-                                ),
-                              ],
-
-                              if (item.notes.isNotEmpty) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  item.notes,
-                                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                                ),
-                              ],
-
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  TextButton.icon(
-                                    icon: const Icon(Icons.edit_outlined, size: 16),
-                                    label: const Text('Edit'),
-                                    onPressed: () async {
-                                      if (await WarrantyScreen.showAddWarrantySheet(context, item)) setState(() {});
-                                    },
-                                  ),
-                                  TextButton.icon(
-                                    icon: Icon(Icons.delete_outline, size: 16, color: context.ledger.wax),
-                                    label: Text('Delete', style: TextStyle(color: context.ledger.wax)),
-                                    onPressed: () async {
-                                      await StorageService.instance.deleteWarranty(item.id);
-                                      setState(() {});
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add),
-        label: const Text('Add Receipt'),
-        onPressed: () async {
-          if (await WarrantyScreen.showAddWarrantySheet(context)) setState(() {});
-        },
-      ),
+              );
+            }),
+      ],
     );
   }
 }

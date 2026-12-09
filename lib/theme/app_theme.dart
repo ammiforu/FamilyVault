@@ -240,8 +240,11 @@ class AppTheme {
         backgroundColor: l.paper,
         surfaceTintColor: Colors.transparent,
         foregroundColor: l.ink,
-        shape: Border(bottom: BorderSide(color: l.rule)),
-        titleTextStyle: serif(26),
+        // Matches PageTitle in widgets/ledger.dart, so a page with an app
+        // bar reads the same as one built with LedgerPage.
+        toolbarHeight: 76,
+        titleSpacing: 8,
+        titleTextStyle: serif(32, h: 1.1),
         iconTheme: IconThemeData(color: l.ink, size: 22),
       ),
       iconTheme: IconThemeData(color: l.ink, size: 22),

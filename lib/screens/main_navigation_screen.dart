@@ -6,9 +6,13 @@ import '../dead_mans_switch/switch_screen.dart';
 import '../dead_mans_switch/vault_records_adapter.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
+import '../theme/appearance.dart';
 import '../widgets/ledger.dart';
+import '../widgets/phone_settings.dart';
 import '../widgets/quick_add_menu.dart';
 import 'home_dashboard_screen.dart';
+import 'privacy_screen.dart';
+import 'search_screen.dart';
 import 'sections.dart';
 import 'settings_screen.dart';
 
@@ -200,9 +204,15 @@ class VaultIndexScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
             children: [
-              Row(
-                children: [
-                  Expanded(child: Text('The vault', style: Theme.of(context).textTheme.displaySmall)),
+              PageTitle(
+                'The vault',
+                actions: [
+                  IconButton(
+                    tooltip: 'Search the vault',
+                    icon: const Icon(Icons.search),
+                    onPressed: () => SearchScreen.open(context),
+                  ),
+                  const SizedBox(width: 4),
                   IconButton.filled(
                     tooltip: 'Add to vault',
                     style: IconButton.styleFrom(backgroundColor: l.ink, foregroundColor: l.paper, minimumSize: const Size(44, 44)),
@@ -213,7 +223,7 @@ class VaultIndexScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 10),
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: MonoLabel('$total RECORDS · ENCRYPTED ON THIS DEVICE'),
@@ -258,7 +268,7 @@ class MoreScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
             children: [
-              Text('More', style: Theme.of(context).textTheme.displaySmall),
+              const PageTitle('More'),
               const SectionHead('Tools'),
               for (var i = 0; i < toolSections.length; i++)
                 LedgerRow(
@@ -278,10 +288,25 @@ class MoreScreen extends StatelessWidget {
                   builder: (_) => SettingsScreen(onThemeToggle: onThemeToggle ?? () {}, isDarkMode: isDarkMode),
                 )),
               ),
+              const PhoneSettings(),
               LedgerRow(
-                title: 'Dark mode',
-                trailing: Switch(value: isDarkMode, onChanged: (_) => onThemeToggle?.call()),
+                key: const Key('more_privacy'),
+                topRule: true,
+                title: 'What leaves your phone',
+                note: 'Privacy, in plain words',
+                showChevron: true,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
               ),
+              const Padding(
+                padding: EdgeInsets.only(top: 16, bottom: 6),
+                child: Text('Appearance', style: TextStyle(fontSize: 15)),
+              ),
+              const AppearancePicker(),
+              const Padding(
+                padding: EdgeInsets.only(top: 20, bottom: 6),
+                child: Text('Text size', style: TextStyle(fontSize: 15)),
+              ),
+              const TextSizePicker(),
             ],
           ),
         ),

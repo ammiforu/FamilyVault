@@ -1,57 +1,53 @@
 import 'package:flutter/material.dart';
-import '../theme/app_theme.dart';
 import 'package:intl/intl.dart';
 import '../services/storage_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/ledger.dart';
 
 class ExpiryTimelineScreen extends StatelessWidget {
   const ExpiryTimelineScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final l = context.ledger;
     final expiries = StorageService.instance.getUnifiedExpiries();
+    final day = DateFormat('d MMM yy');
+    final overdue = expiries.where((e) => e.daysLeft < 0).length;
+    final soon = expiries.where((e) => e.daysLeft >= 0 && e.daysLeft <= 30).length;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Everything that expires'),
-      ),
-      body: expiries.isEmpty
-          ? const Center(child: Text('No upcoming expirations or renewals recorded.'))
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: expiries.length,
-              itemBuilder: (_, idx) {
-                final item = expiries[idx];
-                Color color = context.ledger.moss;
-                String badge = '${item.daysLeft}d left';
-                if (item.daysLeft < 0) {
-                  color = context.ledger.wax;
-                  badge = 'EXPIRED';
-                } else if (item.daysLeft <= 30) {
-                  color = context.ledger.ochre;
-                  badge = '${item.daysLeft}d left';
-                }
-
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: ListTile(
-                    leading: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: color.withAlpha(30),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        badge,
-                        style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11),
-                      ),
-                    ),
-                    title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('${item.category} • ${item.subtitle}', style: const TextStyle(fontSize: 12)),
-                    trailing: Text(DateFormat.yMMMd().format(item.date), style: TextStyle(fontSize: 12, color: context.ledger.muted)),
-                  ),
-                );
-              },
-            ),
+    return LedgerPage(
+      title: 'Everything that expires',
+      kicker: 'ONE TIMELINE OF RENEWALS',
+      children: [
+        if (expiries.isNotEmpty)
+          FigureStrip([
+            ('Overdue', '$overdue', overdue > 0 ? l.wax : null),
+            ('Within 30 days', '$soon', soon > 0 ? l.ochre : null),
+            ('On the list', '${expiries.length}', null),
+          ]),
+        const SizedBox(height: 8),
+        if (expiries.isEmpty)
+          const EmptyNote('Nothing with a renewal date yet. Passports, policies, registrations and warranties show up here.')
+        else
+          for (var i = 0; i < expiries.length; i++)
+            Builder(builder: (context) {
+              final item = expiries[i];
+              final color = item.daysLeft < 0 ? l.wax : (item.daysLeft <= 30 ? l.ochre : l.muted);
+              final when = item.daysLeft < 0
+                  ? '${-item.daysLeft} day${item.daysLeft == -1 ? '' : 's'} ago'
+                  : item.daysLeft == 0
+                      ? 'today'
+                      : 'in ${item.daysLeft} day${item.daysLeft == 1 ? '' : 's'}';
+              return LedgerRow(
+                topRule: i == 0,
+                lead: MonoLabel(day.format(item.date).toUpperCase(), color: color),
+                leadWidth: 84,
+                title: item.title,
+                note: [item.category, item.subtitle].where((e) => e.trim().isNotEmpty).join(' · '),
+                trailing: Text(when, style: TextStyle(fontSize: 13, color: color, fontFeatures: AppFonts.tabular)),
+              );
+            }),
+      ],
     );
   }
 }

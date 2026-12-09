@@ -5,6 +5,7 @@ import 'backup_screen.dart';
 import 'bills_screen.dart';
 import 'emergency_screen.dart';
 import 'expiry_timeline_screen.dart';
+import 'family_view_screen.dart';
 import 'health_screen.dart';
 import 'insurance_screen.dart';
 import 'maintenance_screen.dart';
@@ -50,6 +51,7 @@ final vaultSections = <VaultSection>[
 
 final toolSections = <VaultSection>[
   VaultSection('Everything that expires', 'One timeline of renewals', (_) => const ExpiryTimelineScreen()),
+  VaultSection('What my family sees', 'Who can open which records', (_) => const FamilyViewScreen()),
   VaultSection('Import from a sheet', 'Google Sheets link or CSV', (_) => const SpreadsheetScreen()),
   VaultSection('Backup & restore', 'Encrypted .fvbackup files', (_) => const BackupScreen()),
   VaultSection('Password generator', 'Strong random passwords', (_) => const PasswordGeneratorScreen()),

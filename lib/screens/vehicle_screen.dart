@@ -6,6 +6,7 @@ import '../models/vehicle.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ledger.dart';
 
 class VehicleScreen extends StatefulWidget {
   const VehicleScreen({super.key});
@@ -46,7 +47,7 @@ class VehicleScreen extends StatefulWidget {
             if (key.isEmpty) {
               ScaffoldMessenger.of(ctx).showSnackBar(
                 const SnackBar(
-                  content: Text('Add your MarketCheck API key in More → Vault Security → Live Valuation APIs.'),
+                  content: Text('Add your MarketCheck key in More → Security, appearance & APIs.'),
                   behavior: SnackBarBehavior.floating,
                 ),
               );
@@ -68,7 +69,7 @@ class VehicleScreen extends StatefulWidget {
                   lastValuationUpdated = DateTime.now();
                   ScaffoldMessenger.of(ctx).showSnackBar(
                     SnackBar(
-                      content: Text('✓ Live MarketCheck price: \$${res.price.toStringAsFixed(0)}'),
+                      content: Text('MarketCheck value: \$${res.price.toStringAsFixed(0)}'),
                       backgroundColor: context.ledger.moss,
                       behavior: SnackBarBehavior.floating,
                     ),
@@ -116,23 +117,14 @@ class VehicleScreen extends StatefulWidget {
               bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
               left: 20,
               right: 20,
-              top: 16,
+              top: 0,
             ),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        isEdit ? 'Edit Vehicle' : 'Add Car / Vehicle',
-                        style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 24),
-                      ),
-                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(ctx).pop(false)),
-                    ],
-                  ),
+                  SheetTitle(isEdit ? 'Edit vehicle' : 'Add a vehicle', onClose: () => Navigator.of(ctx).pop(false)),
                   const SizedBox(height: 8),
 
                   // 1. OPTIONAL 1-TAP VIN DECODER
@@ -143,7 +135,7 @@ class VehicleScreen extends StatefulWidget {
                           controller: vinCtrl,
                           textCapitalization: TextCapitalization.characters,
                           decoration: const InputDecoration(
-                            labelText: 'Have a VIN? Paste to Auto-Fill (Optional)',
+                            labelText: 'VIN (optional, fills in the rest)',
                             hintText: '17-char VIN',
                             isDense: true,
                             border: OutlineInputBorder(),
@@ -168,11 +160,11 @@ class VehicleScreen extends StatefulWidget {
                                       userEditedPrice = false;
                                       recalculateAutoPrice();
                                       ScaffoldMessenger.of(ctx).showSnackBar(
-                                        SnackBar(content: Text('✓ Decoded ${res.year} ${res.make} ${res.model}'), behavior: SnackBarBehavior.floating),
+                                        SnackBar(content: Text('Found ${res.year} ${res.make} ${res.model}'), behavior: SnackBarBehavior.floating),
                                       );
                                     } else {
                                       ScaffoldMessenger.of(ctx).showSnackBar(
-                                        const SnackBar(content: Text('Could not decode VIN. Check characters or enter Make/Model below.'), behavior: SnackBarBehavior.floating),
+                                        const SnackBar(content: Text('Could not read that VIN. Check it, or type the make and model below.'), behavior: SnackBarBehavior.floating),
                                       );
                                     }
                                   });
@@ -192,7 +184,7 @@ class VehicleScreen extends StatefulWidget {
                     runSpacing: 6,
                     children: popularMakes.map((m) {
                       return ChoiceChip(
-                        label: Text(m, style: const TextStyle(fontSize: 11)),
+                        label: Text(m, style: const TextStyle(fontSize: 12)),
                         selected: makeCtrl.text.trim().toLowerCase() == m.toLowerCase(),
                         onSelected: (_) {
                           setModalState(() {
@@ -223,7 +215,7 @@ class VehicleScreen extends StatefulWidget {
                         child: TextField(
                           controller: makeCtrl,
                           onChanged: (_) => setModalState(() => recalculateAutoPrice()),
-                          decoration: const InputDecoration(labelText: 'Make *', border: OutlineInputBorder()),
+                          decoration: const InputDecoration(labelText: 'Make', border: OutlineInputBorder()),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -259,7 +251,7 @@ class VehicleScreen extends StatefulWidget {
                         itemBuilder: (_, idx) {
                           final mod = availableModels[idx];
                           return ActionChip(
-                            label: Text(mod, style: const TextStyle(fontSize: 11)),
+                            label: Text(mod, style: const TextStyle(fontSize: 12)),
                             onPressed: () => setModalState(() {
                               modelCtrl.text = mod;
                               recalculateAutoPrice();
@@ -281,7 +273,7 @@ class VehicleScreen extends StatefulWidget {
                           onChanged: (_) => userEditedPrice = true,
                           style: TextStyle(fontWeight: FontWeight.bold, color: context.ledger.moss),
                           decoration: const InputDecoration(
-                            labelText: 'Est. Value (Rough Estimate, editable)',
+                            labelText: 'Value (rough estimate, editable)',
                             prefixText: '\$ ',
                             border: OutlineInputBorder(),
                           ),
@@ -290,8 +282,8 @@ class VehicleScreen extends StatefulWidget {
                       const SizedBox(width: 8),
                       IconButton.filledTonal(
                         tooltip: StorageService.instance.marketcheckApiKey.isNotEmpty
-                            ? 'Fetch Live MarketCheck Value'
-                            : 'Calculate Rough Estimate (Add MarketCheck key in Settings for live)',
+                            ? 'Fetch live value (MarketCheck)'
+                            : 'Rough estimate (add a MarketCheck key in settings for live values)',
                         icon: isFetchingLiveValue
                             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                             : Icon(
@@ -325,19 +317,19 @@ class VehicleScreen extends StatefulWidget {
 
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
-                    title: const Text('Optional Mileage, Plate & Insurance', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    title: const Text('Plate, mileage and insurance (optional)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                     children: [
                       const SizedBox(height: 8),
                       Row(
                         children: [
-                          Expanded(child: TextField(controller: plateCtrl, decoration: const InputDecoration(labelText: 'License Plate', border: OutlineInputBorder()))),
+                          Expanded(child: TextField(controller: plateCtrl, decoration: const InputDecoration(labelText: 'Number plate', border: OutlineInputBorder()))),
                           const SizedBox(width: 10),
                           Expanded(
                             child: TextField(
                               controller: mileageCtrl,
                               keyboardType: TextInputType.number,
                               onChanged: (_) => setModalState(() => recalculateAutoPrice()),
-                              decoration: const InputDecoration(labelText: 'Current Mileage', border: OutlineInputBorder()),
+                              decoration: const InputDecoration(labelText: 'Mileage', border: OutlineInputBorder()),
                             ),
                           ),
                         ],
@@ -345,7 +337,7 @@ class VehicleScreen extends StatefulWidget {
                       const SizedBox(height: 10),
                       Row(
                         children: [
-                          Expanded(child: TextField(controller: oilMileageCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Next Oil Change (Mi)', border: OutlineInputBorder()))),
+                          Expanded(child: TextField(controller: oilMileageCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Next oil change (miles)', border: OutlineInputBorder()))),
                           const SizedBox(width: 10),
                           Expanded(child: TextField(controller: memberCtrl, decoration: const InputDecoration(labelText: 'Driver', border: OutlineInputBorder()))),
                         ],
@@ -353,15 +345,15 @@ class VehicleScreen extends StatefulWidget {
                       const SizedBox(height: 10),
                       Row(
                         children: [
-                          Expanded(child: TextField(controller: insuranceCompanyCtrl, decoration: const InputDecoration(labelText: 'Insurance Co.', border: OutlineInputBorder()))),
+                          Expanded(child: TextField(controller: insuranceCompanyCtrl, decoration: const InputDecoration(labelText: 'Insurer', border: OutlineInputBorder()))),
                           const SizedBox(width: 10),
-                          Expanded(child: TextField(controller: insurancePolicyCtrl, decoration: const InputDecoration(labelText: 'Policy #', border: OutlineInputBorder()))),
+                          Expanded(child: TextField(controller: insurancePolicyCtrl, decoration: const InputDecoration(labelText: 'Policy number', border: OutlineInputBorder()))),
                         ],
                       ),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: Icon(Icons.event, color: context.ledger.ink),
-                        title: Text(regExpiry != null ? 'Reg. Expiry: ${DateFormat.yMMMd().format(regExpiry!)}' : 'Set Registration Expiry'),
+                        title: Text(regExpiry != null ? 'Registration expires ${DateFormat.yMMMd().format(regExpiry!)}' : 'Registration expiry date'),
                         trailing: TextButton(
                           onPressed: () async {
                             final picked = await showDatePicker(
@@ -372,7 +364,7 @@ class VehicleScreen extends StatefulWidget {
                             );
                             if (picked != null) setModalState(() => regExpiry = picked);
                           },
-                          child: const Text('Pick Date'),
+                          child: const Text('Pick date'),
                         ),
                       ),
                     ],
@@ -380,13 +372,8 @@ class VehicleScreen extends StatefulWidget {
                   const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                      ),
-                      icon: const Icon(Icons.directions_car_rounded),
-                      label: Text(isEdit ? 'Save Vehicle' : 'Add Vehicle', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    child: FilledButton(
+                      child: Text(isEdit ? 'Save changes' : 'Save vehicle'),
                       onPressed: () async {
                         if (makeCtrl.text.trim().isEmpty) return;
                         const uuid = Uuid();
@@ -442,7 +429,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
     if (key.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Add your MarketCheck API key in More → Vault Security → Live Valuation APIs.'),
+          content: Text('Add your MarketCheck key in More → Security, appearance & APIs.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -474,8 +461,8 @@ class _VehicleScreenState extends State<VehicleScreen> {
         SnackBar(
           content: Text(
             updatedCount > 0
-                ? '✓ Synced live values for $updatedCount vehicle${updatedCount == 1 ? '' : 's'}!'
-                : 'Could not update vehicle values. Ensure 17-char VINs & API key are set.',
+                ? 'Updated values for $updatedCount vehicle${updatedCount == 1 ? '' : 's'}.'
+                : 'Could not update values. Each vehicle needs a 17-character VIN and an API key.',
           ),
           backgroundColor: updatedCount > 0 ? context.ledger.moss : context.ledger.wax,
           behavior: SnackBarBehavior.floating,
@@ -489,7 +476,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$label copied to clipboard!'),
+        content: Text('$label copied'),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -497,7 +484,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
 
 
   void _showAddServiceLogDialog(Vehicle vehicle) {
-    final typeCtrl = TextEditingController(text: 'Synthetic Oil & Filter Change');
+    final typeCtrl = TextEditingController(text: 'Oil and filter change');
     final mileageCtrl = TextEditingController(text: vehicle.currentMileage.toString());
     final costCtrl = TextEditingController();
     final centerCtrl = TextEditingController();
@@ -506,18 +493,18 @@ class _VehicleScreenState extends State<VehicleScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Log Maintenance: ${vehicle.nickname}'),
+        title: Text('Log a service: ${vehicle.nickname}'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: typeCtrl, decoration: const InputDecoration(labelText: 'Service Type')),
+              TextField(controller: typeCtrl, decoration: const InputDecoration(labelText: 'What was done')),
               const SizedBox(height: 8),
-              TextField(controller: mileageCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Mileage at Service')),
+              TextField(controller: mileageCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Mileage at the time')),
               const SizedBox(height: 8),
               TextField(controller: costCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Cost (\$)', prefixText: '\$ ')),
               const SizedBox(height: 8),
-              TextField(controller: centerCtrl, decoration: const InputDecoration(labelText: 'Service Center / Mechanic')),
+              TextField(controller: centerCtrl, decoration: const InputDecoration(labelText: 'Where')),
               const SizedBox(height: 8),
               TextField(controller: notesCtrl, decoration: const InputDecoration(labelText: 'Notes (parts, warranty)')),
             ],
@@ -553,294 +540,109 @@ class _VehicleScreenState extends State<VehicleScreen> {
                 Navigator.of(ctx).pop();
                 setState(() {});
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Maintenance record added!'), behavior: SnackBarBehavior.floating),
+                  const SnackBar(content: Text('Service logged'), behavior: SnackBarBehavior.floating),
                 );
               }
             },
-            child: const Text('Save Record'),
+            child: const Text('Save'),
           ),
         ],
       ),
     );
   }
 
+  Future<void> _add([Vehicle? v]) async {
+    if (await VehicleScreen.showAddVehicleSheet(context, v)) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final vehicles = StorageService.instance.vehicles;
+    final total = vehicles.fold(0.0, (s, v) => s + v.estimatedValue);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Vehicles'),
-        actions: [
-          IconButton(
-            icon: _isSyncingValues
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.sync_rounded),
-            tooltip: 'Sync Live Vehicle Values (MarketCheck)',
-            onPressed: _isSyncingValues ? null : _syncAllVehicleValues,
+    return LedgerPage(
+      title: 'Vehicles',
+      kicker: '${vehicles.length} RECORDED',
+      actions: [
+        IconButton(
+          icon: _isSyncingValues
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.sync_rounded),
+          tooltip: 'Update values (MarketCheck)',
+          onPressed: _isSyncingValues ? null : _syncAllVehicleValues,
+        ),
+        const SizedBox(width: 4),
+        FilledButton(onPressed: _add, child: const Text('Add')),
+      ],
+      children: [
+        if (vehicles.isNotEmpty) FigureStrip([('Value of all vehicles', currencyFormat.format(total), null)]),
+        const SizedBox(height: 8),
+        if (vehicles.isEmpty)
+          EmptyNote('No vehicles recorded yet.', actionLabel: 'Add the family car', onAction: _add)
+        else
+          for (var i = 0; i < vehicles.length; i++) _entry(vehicles[i], first: i == 0),
+      ],
+    );
+  }
+
+  Widget _entry(Vehicle v, {bool first = false}) {
+    final l = context.ledger;
+    final daysLeftReg = v.daysUntilRegistrationExpires;
+    final regSoon = daysLeftReg != null && daysLeftReg <= 30;
+    final day = DateFormat('d MMM yyyy');
+    return Entry(
+      topRule: first,
+      title: v.nickname,
+      meta: '${v.year} ${v.make} ${v.model}'.trim(),
+      figure: currencyFormat.format(v.estimatedValue),
+      menu: EntryMenu(
+        onEdit: () => _add(v),
+        onDelete: () async {
+          await StorageService.instance.deleteVehicle(v.id);
+          setState(() {});
+        },
+      ),
+      children: [
+        if (regSoon) ...[
+          StatusWord(
+            daysLeftReg < 0 ? 'Registration expired ${daysLeftReg.abs()} days ago' : 'Registration expires in $daysLeftReg days',
+            daysLeftReg < 0 ? l.wax : l.ochre,
           ),
+          const SizedBox(height: 6),
         ],
-      ),
-      body: ResponsiveContent(
-        child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Family Vehicles (${vehicles.length})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              FilledButton.icon(
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add Vehicle'),
-                onPressed: () async {
-                  if (await VehicleScreen.showAddVehicleSheet(context)) setState(() {});
-                },
-              ),
-            ],
+        if (v.isOilChangeDue) ...[
+          StatusWord('Oil change due', l.wax),
+          const SizedBox(height: 6),
+        ],
+        const SizedBox(height: 6),
+        Facts(
+          [
+            ('Plate', v.licensePlate),
+            ('Mileage', '${NumberFormat.decimalPattern().format(v.currentMileage)} mi'),
+            if (v.oilChangeDueMileage > 0) ('Next oil change', '${NumberFormat.decimalPattern().format(v.oilChangeDueMileage)} mi'),
+            if (v.registrationExpiry != null) ('Registration', day.format(v.registrationExpiry!)),
+            if (v.insuranceCompany.isNotEmpty) ('Insurance', '${v.insuranceCompany}${v.insurancePolicyNumber.isNotEmpty ? ' · ${v.insurancePolicyNumber}' : ''}'),
+            ('VIN', v.vin),
+          ],
+          copyable: const {'Plate', 'VIN'},
+          onCopy: (label, value) => _copy(value, label),
+        ),
+        const SizedBox(height: 14),
+        Row(children: [
+          MonoLabel('SERVICE LOG · ${v.logs.length}'),
+          const Spacer(),
+          TextButton(onPressed: () => _showAddServiceLogDialog(v), child: const Text('Log a service')),
+        ]),
+        for (final log in v.logs)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(children: [
+              SizedBox(width: 96, child: MonoLabel(DateFormat('d MMM yy').format(log.date).toUpperCase())),
+              Expanded(child: Text(log.serviceType, style: TextStyle(fontSize: 13.5, color: l.ink))),
+              Text('\$${log.cost.toStringAsFixed(0)}', style: TextStyle(fontSize: 13.5, color: l.muted, fontFeatures: AppFonts.tabular)),
+            ]),
           ),
-          const SizedBox(height: 12),
-
-          if (vehicles.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(
-                  child: Column(
-                    children: [
-                      Icon(Icons.no_crash_outlined, size: 48, color: context.ledger.muted),
-                      const SizedBox(height: 8),
-                      const Text('No vehicles added yet.'),
-                      TextButton(
-                        onPressed: () async {
-                          if (await VehicleScreen.showAddVehicleSheet(context)) setState(() {});
-                        },
-                        child: const Text('Add Family Car'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            )
-          else
-            ...vehicles.map((v) {
-              final daysLeftReg = v.daysUntilRegistrationExpires;
-              final regExpiringSoon = daysLeftReg != null && daysLeftReg <= 30;
-              final oilDue = v.isOilChangeDue;
-
-              return Card(
-                margin: const EdgeInsets.only(bottom: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  side: BorderSide(color: theme.colorScheme.outlineVariant.withAlpha(80)),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Header Row
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: context.ledger.ochre.withAlpha(30),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Icon(Icons.directions_car_filled_rounded, color: context.ledger.ochre, size: 24),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(v.nickname, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-                                Text('${v.year} ${v.make} ${v.model}', style: theme.textTheme.bodySmall),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            currencyFormat.format(v.estimatedValue),
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: context.ledger.moss),
-                          ),
-                          PopupMenuButton<String>(
-                            onSelected: (action) async {
-                              if (action == 'edit') {
-                                if (await VehicleScreen.showAddVehicleSheet(context, v)) setState(() {});
-                              } else if (action == 'delete') {
-                                await StorageService.instance.deleteVehicle(v.id);
-                                setState(() {});
-                              }
-                            },
-                            itemBuilder: (ctx) => [
-                              const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                              PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: context.ledger.wax))),
-                            ],
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-
-                      // ALERTS: REGISTRATION OR OIL CHANGE
-                      if (regExpiringSoon)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: context.ledger.ochre.withAlpha(40),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: context.ledger.ochre),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.warning_amber_rounded, color: context.ledger.ochre, size: 20),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  daysLeftReg < 0
-                                      ? 'Registration EXPIRED ${daysLeftReg.abs()} days ago!'
-                                      : 'Vehicle registration expires in $daysLeftReg days!',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                      if (oilDue)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: context.ledger.wax.withAlpha(30),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: context.ledger.wax),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.oil_barrel_rounded, color: context.ledger.wax, size: 20),
-                              SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  '🚨 Oil change service is DUE!',
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: context.ledger.wax),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                      // SPEC DETAILS GRID
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest.withAlpha(120),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Column(
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  children: [
-                                    Text('Plate: ', style: TextStyle(fontSize: 12, color: context.ledger.muted)),
-                                    Text(v.licensePlate, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                    IconButton(
-                                      icon: const Icon(Icons.copy_rounded, size: 14),
-                                      visualDensity: VisualDensity.compact,
-                                      onPressed: () => _copy(v.licensePlate, 'License plate'),
-                                    ),
-                                  ],
-                                ),
-                                Row(
-                                  children: [
-                                    Text('Mileage: ', style: TextStyle(fontSize: 12, color: context.ledger.muted)),
-                                    Text('${NumberFormat.decimalPattern().format(v.currentMileage)} mi', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                  ],
-                                ),
-                              ],
-                            ),
-                            if (v.vin.isNotEmpty)
-                              Row(
-                                children: [
-                                  Text('VIN: ', style: TextStyle(fontSize: 12, color: context.ledger.muted)),
-                                  Expanded(
-                                    child: Text(
-                                      v.vin,
-                                      style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.copy_rounded, size: 14),
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed: () => _copy(v.vin, 'VIN'),
-                                  ),
-                                ],
-                              ),
-                            if (v.oilChangeDueMileage > 0)
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text('Next Oil Change Due:', style: TextStyle(fontSize: 12, color: context.ledger.muted)),
-                                  Text('${v.oilChangeDueMileage} mi', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-                                ],
-                              ),
-                            if (v.insuranceCompany.isNotEmpty)
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text('Insurance:', style: TextStyle(fontSize: 12, color: context.ledger.muted)),
-                                  Text('${v.insuranceCompany} (${v.insurancePolicyNumber})', style: const TextStyle(fontSize: 12)),
-                                ],
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // MAINTENANCE SERVICE LOGS SECTION
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('Service Logs (${v.logs.length})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          TextButton.icon(
-                            icon: const Icon(Icons.build_circle_outlined, size: 16),
-                            label: const Text('Log Service'),
-                            onPressed: () => _showAddServiceLogDialog(v),
-                          ),
-                        ],
-                      ),
-                      if (v.logs.isNotEmpty)
-                        ...v.logs.map((log) => Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.check_circle_outline, size: 16, color: context.ledger.moss),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      '${DateFormat.yMMMd().format(log.date)} - ${log.serviceType}',
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
-                                  ),
-                                  Text(
-                                    '\$${log.cost.toStringAsFixed(0)}',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                                  ),
-                                ],
-                              ),
-                            )),
-                    ],
-                  ),
-                ),
-              );
-            }),
-        ],
-      ),
-      ),
+      ],
     );
   }
 }
