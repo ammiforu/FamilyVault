@@ -46,6 +46,35 @@ class FakeBackend implements SwitchBackend {
   Future<void> clearEscrow() async => cleared = true;
 }
 
+/// Behaves like the real server: a check-in without a policy row fails, and
+/// it can be offline or signed out.
+class StrictServer implements SwitchBackend {
+  bool connected = false;
+  bool failing = false;
+  SwitchPolicy? row;
+  final checkIns = <DateTime>[];
+  List<SealedPackage>? escrowed;
+  @override
+  bool get isConnected => connected;
+  @override
+  Future<void> pushPolicy(SwitchPolicy policy) async {
+    if (failing) throw Exception('network down');
+    row = policy;
+  }
+
+  @override
+  Future<void> recordCheckIn(DateTime at) async {
+    if (failing) throw Exception('network down');
+    if (row == null || !row!.enabled) throw Exception('no active switch for this user');
+    checkIns.add(at);
+  }
+
+  @override
+  Future<void> escrowPackages(List<SealedPackage> packages) async => escrowed = packages;
+  @override
+  Future<void> clearEscrow() async => escrowed = null;
+}
+
 class FakeSealer implements ReleaseSealer {
   final sealed = <ReleasePackage>[];
   @override
@@ -254,6 +283,60 @@ void main() {
 
       await c.disarm();
       expect(backend.cleared, isTrue);
+    });
+
+    test('a switch armed before sign-in reaches the server once signed in', () async {
+      final server = StrictServer();
+      final c = make(backend: server, sealer: FakeSealer());
+      await c.load();
+      expect(await c.arm(records: records, ownerName: 'Ammi'), isEmpty);
+      expect(server.row, isNull, reason: 'signed out: nothing sent');
+
+      server.connected = true;
+      await c.syncWithServer(records: records, ownerName: 'Ammi');
+      expect(server.row?.enabled, isTrue);
+      expect(server.checkIns, [t0]);
+      expect(server.escrowed, hasLength(1));
+      expect(c.lastSyncError, isNull);
+    });
+
+    test('check-in sends the policy first, so the server accepts it', () async {
+      final server = StrictServer();
+      final c = make(backend: server, sealer: FakeSealer());
+      await c.load();
+      await c.arm();
+      server.connected = true;
+      now = t0.add(const Duration(days: 2));
+      await c.onVaultUnlocked(records: records, ownerName: 'Ammi');
+      expect(server.row?.enabled, isTrue);
+      expect(server.checkIns, [now]);
+    });
+
+    test('server errors are reported, not thrown', () async {
+      final server = StrictServer()
+        ..connected = true
+        ..failing = true;
+      final c = make(backend: server, sealer: FakeSealer());
+      await c.load();
+      expect(await c.arm(), isEmpty);
+      expect(c.config.policy.enabled, isTrue, reason: 'still armed on the device');
+      expect(c.lastSyncError, isNotNull);
+      await c.checkIn();
+      await c.disarm();
+      expect(c.config.policy.enabled, isFalse);
+
+      server.failing = false;
+      await c.arm();
+      expect(c.lastSyncError, isNull);
+    });
+
+    test('sync does nothing while off or signed out', () async {
+      final server = StrictServer();
+      final c = make(backend: server, sealer: FakeSealer());
+      await c.load();
+      server.connected = true;
+      await c.syncWithServer();
+      expect(server.row, isNull);
     });
 
     test('local-only never seals', () async {
