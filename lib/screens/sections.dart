@@ -1,0 +1,57 @@
+import 'package:flutter/material.dart';
+
+import '../services/storage_service.dart';
+import 'backup_screen.dart';
+import 'bills_screen.dart';
+import 'emergency_screen.dart';
+import 'expiry_timeline_screen.dart';
+import 'health_screen.dart';
+import 'insurance_screen.dart';
+import 'maintenance_screen.dart';
+import 'password_generator_screen.dart';
+import 'profile_screen.dart';
+import 'property_screen.dart';
+import 'spreadsheet_screen.dart';
+import 'vault_screen.dart';
+import 'vehicle_screen.dart';
+import 'warranty_screen.dart';
+import 'wealth_screen.dart';
+
+/// One place that lists what the vault holds, so the Ledger, the Vault index
+/// and the desktop sidebar always agree on names, order and counts.
+class VaultSection {
+  final String title;
+  final String note;
+  final int Function(StorageService s)? count;
+  final WidgetBuilder builder;
+
+  const VaultSection(this.title, this.note, this.builder, {this.count});
+
+  Future<void> open(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(builder: builder));
+}
+
+final vaultSections = <VaultSection>[
+  VaultSection('Documents & logins', 'IDs, deeds, passwords, notes', (_) => const VaultScreen(), count: (s) => s.items.length),
+  VaultSection('Homes & land', 'Properties on a map, tax dates, values', (_) => const PropertyScreen(), count: (s) => s.properties.length),
+  VaultSection('Money', 'Bank, investment and loan accounts', (_) => const WealthScreen(), count: (s) => s.wealthAccounts.length),
+  VaultSection('Policies', 'Insurance and LIC, nominees, claims', (_) => const InsuranceScreen(), count: (s) => s.policies.length),
+  VaultSection('Vehicles', 'Registration, insurance, service', (_) => const VehicleScreen(), count: (s) => s.vehicles.length),
+  VaultSection(
+    'Receipts & warranties',
+    'Photos, serial numbers, coverage',
+    (_) => const WarrantyScreen(),
+    count: (s) => s.warranties.length,
+  ),
+  VaultSection('Bills', 'Recurring bills and subscriptions', (_) => const BillsScreen(), count: (s) => s.bills.length),
+  VaultSection('Health', 'Blood groups, allergies, doctors, vaccines', (_) => const HealthScreen(), count: (s) => s.healthRecords.length),
+  VaultSection('Home upkeep', 'Filters, alarms, servicing', (_) => const MaintenanceScreen(), count: (s) => s.maintenanceTasks.length),
+  VaultSection('Emergency card', 'Who to call, medical alerts', (_) => const EmergencyScreen()),
+];
+
+final toolSections = <VaultSection>[
+  VaultSection('Everything that expires', 'One timeline of renewals', (_) => const ExpiryTimelineScreen()),
+  VaultSection('Import from a sheet', 'Google Sheets link or CSV', (_) => const SpreadsheetScreen()),
+  VaultSection('Backup & restore', 'Encrypted .fvbackup files', (_) => const BackupScreen()),
+  VaultSection('Password generator', 'Strong random passwords', (_) => const PasswordGeneratorScreen()),
+  VaultSection('Profiles on this device', 'Switch whose view you see', (_) => const ProfileScreen()),
+];

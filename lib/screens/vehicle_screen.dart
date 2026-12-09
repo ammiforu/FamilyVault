@@ -38,7 +38,7 @@ class VehicleScreen extends StatefulWidget {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           Future<void> fetchLiveVehicleValue() async {
@@ -69,7 +69,7 @@ class VehicleScreen extends StatefulWidget {
                   ScaffoldMessenger.of(ctx).showSnackBar(
                     SnackBar(
                       content: Text('✓ Live MarketCheck price: \$${res.price.toStringAsFixed(0)}'),
-                      backgroundColor: Colors.green,
+                      backgroundColor: context.ledger.moss,
                       behavior: SnackBarBehavior.floating,
                     ),
                   );
@@ -128,7 +128,7 @@ class VehicleScreen extends StatefulWidget {
                     children: [
                       Text(
                         isEdit ? 'Edit Vehicle' : 'Add Car / Vehicle',
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
+                        style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 24),
                       ),
                       IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(ctx).pop(false)),
                     ],
@@ -279,7 +279,7 @@ class VehicleScreen extends StatefulWidget {
                           controller: valueCtrl,
                           keyboardType: TextInputType.number,
                           onChanged: (_) => userEditedPrice = true,
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green),
+                          style: TextStyle(fontWeight: FontWeight.bold, color: context.ledger.moss),
                           decoration: const InputDecoration(
                             labelText: 'Est. Value (Rough Estimate, editable)',
                             prefixText: '\$ ',
@@ -360,7 +360,7 @@ class VehicleScreen extends StatefulWidget {
                       ),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.event, color: Colors.blue),
+                        leading: Icon(Icons.event, color: context.ledger.ink),
                         title: Text(regExpiry != null ? 'Reg. Expiry: ${DateFormat.yMMMd().format(regExpiry!)}' : 'Set Registration Expiry'),
                         trailing: TextButton(
                           onPressed: () async {
@@ -383,7 +383,7 @@ class VehicleScreen extends StatefulWidget {
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                       ),
                       icon: const Icon(Icons.directions_car_rounded),
                       label: Text(isEdit ? 'Save Vehicle' : 'Add Vehicle', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -477,7 +477,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                 ? '✓ Synced live values for $updatedCount vehicle${updatedCount == 1 ? '' : 's'}!'
                 : 'Could not update vehicle values. Ensure 17-char VINs & API key are set.',
           ),
-          backgroundColor: updatedCount > 0 ? Colors.green : Colors.redAccent,
+          backgroundColor: updatedCount > 0 ? context.ledger.moss : context.ledger.wax,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -571,13 +571,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.directions_car_rounded, color: Colors.orange, size: 24),
-            SizedBox(width: 8),
-            Text('Vehicle Fleet & Maintenance'),
-          ],
-        ),
+        title: const Text('Vehicles'),
         actions: [
           IconButton(
             icon: _isSyncingValues
@@ -614,7 +608,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                 child: Center(
                   child: Column(
                     children: [
-                      const Icon(Icons.no_crash_outlined, size: 48, color: Colors.grey),
+                      Icon(Icons.no_crash_outlined, size: 48, color: context.ledger.muted),
                       const SizedBox(height: 8),
                       const Text('No vehicles added yet.'),
                       TextButton(
@@ -637,7 +631,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
               return Card(
                 margin: const EdgeInsets.only(bottom: 16),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(6),
                   side: BorderSide(color: theme.colorScheme.outlineVariant.withAlpha(80)),
                 ),
                 child: Padding(
@@ -651,10 +645,10 @@ class _VehicleScreenState extends State<VehicleScreen> {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: Colors.orange.withAlpha(30),
-                              borderRadius: BorderRadius.circular(12),
+                              color: context.ledger.ochre.withAlpha(30),
+                              borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Icon(Icons.directions_car_filled_rounded, color: Colors.orange, size: 24),
+                            child: Icon(Icons.directions_car_filled_rounded, color: context.ledger.ochre, size: 24),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -668,7 +662,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                           ),
                           Text(
                             currencyFormat.format(v.estimatedValue),
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.green),
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: context.ledger.moss),
                           ),
                           PopupMenuButton<String>(
                             onSelected: (action) async {
@@ -681,7 +675,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                             },
                             itemBuilder: (ctx) => [
                               const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                              const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: Colors.red))),
+                              PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: context.ledger.wax))),
                             ],
                           ),
                         ],
@@ -694,13 +688,13 @@ class _VehicleScreenState extends State<VehicleScreen> {
                           margin: const EdgeInsets.only(bottom: 8),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: Colors.amber.withAlpha(40),
+                            color: context.ledger.ochre.withAlpha(40),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.amber),
+                            border: Border.all(color: context.ledger.ochre),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.warning_amber_rounded, color: Colors.amber, size: 20),
+                              Icon(Icons.warning_amber_rounded, color: context.ledger.ochre, size: 20),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -719,18 +713,18 @@ class _VehicleScreenState extends State<VehicleScreen> {
                           margin: const EdgeInsets.only(bottom: 8),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: Colors.red.withAlpha(30),
+                            color: context.ledger.wax.withAlpha(30),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.red),
+                            border: Border.all(color: context.ledger.wax),
                           ),
-                          child: const Row(
+                          child: Row(
                             children: [
-                              Icon(Icons.oil_barrel_rounded, color: Colors.red, size: 20),
+                              Icon(Icons.oil_barrel_rounded, color: context.ledger.wax, size: 20),
                               SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   '🚨 Oil change service is DUE!',
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.red),
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: context.ledger.wax),
                                 ),
                               ),
                             ],
@@ -742,7 +736,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: theme.colorScheme.surfaceContainerHighest.withAlpha(120),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Column(
                           children: [
@@ -751,7 +745,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    const Text('Plate: ', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                    Text('Plate: ', style: TextStyle(fontSize: 12, color: context.ledger.muted)),
                                     Text(v.licensePlate, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                                     IconButton(
                                       icon: const Icon(Icons.copy_rounded, size: 14),
@@ -762,7 +756,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                                 ),
                                 Row(
                                   children: [
-                                    const Text('Mileage: ', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                    Text('Mileage: ', style: TextStyle(fontSize: 12, color: context.ledger.muted)),
                                     Text('${NumberFormat.decimalPattern().format(v.currentMileage)} mi', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                                   ],
                                 ),
@@ -771,7 +765,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                             if (v.vin.isNotEmpty)
                               Row(
                                 children: [
-                                  const Text('VIN: ', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                  Text('VIN: ', style: TextStyle(fontSize: 12, color: context.ledger.muted)),
                                   Expanded(
                                     child: Text(
                                       v.vin,
@@ -790,7 +784,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Text('Next Oil Change Due:', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                  Text('Next Oil Change Due:', style: TextStyle(fontSize: 12, color: context.ledger.muted)),
                                   Text('${v.oilChangeDueMileage} mi', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
                                 ],
                               ),
@@ -798,7 +792,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Text('Insurance:', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                  Text('Insurance:', style: TextStyle(fontSize: 12, color: context.ledger.muted)),
                                   Text('${v.insuranceCompany} (${v.insurancePolicyNumber})', style: const TextStyle(fontSize: 12)),
                                 ],
                               ),
@@ -824,7 +818,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                               padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.check_circle_outline, size: 16, color: Colors.green),
+                                  Icon(Icons.check_circle_outline, size: 16, color: context.ledger.moss),
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(

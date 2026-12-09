@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import '../services/storage_service.dart';
 import '../services/vault_crypto.dart' show EncryptedBackupFile;
@@ -19,7 +20,7 @@ class _BackupScreenState extends State<BackupScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(text),
-        backgroundColor: ok ? Colors.green : Colors.red,
+        backgroundColor: ok ? context.ledger.moss : context.ledger.wax,
         duration: const Duration(seconds: 5),
         behavior: SnackBarBehavior.floating,
       ),
@@ -190,7 +191,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(success ? '✓ Entire Family Vault restored successfully!' : 'Failed to parse backup format.'),
-                    backgroundColor: success ? Colors.green : Colors.red,
+                    backgroundColor: success ? context.ledger.moss : context.ledger.wax,
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
@@ -207,9 +208,9 @@ class _BackupScreenState extends State<BackupScreen> {
     final csv = StorageService.instance.exportAllToCsv();
     Clipboard.setData(ClipboardData(text: csv));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text('All Family Data (Wealth, Vehicles, Properties, Receipts, Passwords) copied in CSV format! Ready for Google Sheets.'),
-        backgroundColor: Colors.green,
+        backgroundColor: context.ledger.moss,
         duration: Duration(seconds: 4),
         behavior: SnackBarBehavior.floating,
       ),
@@ -255,7 +256,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('✓ Successfully imported $count items across all family modules!'),
-                    backgroundColor: Colors.green,
+                    backgroundColor: context.ledger.moss,
                     behavior: SnackBarBehavior.floating,
                   ),
                 );
@@ -274,13 +275,7 @@ class _BackupScreenState extends State<BackupScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.cloud_sync_rounded, color: Colors.blue, size: 24),
-            SizedBox(width: 8),
-            Text('Cloud Backup & Privacy'),
-          ],
-        ),
+        title: const Text('Backup & restore'),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -289,22 +284,22 @@ class _BackupScreenState extends State<BackupScreen> {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: Colors.green.withAlpha(20),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.green.withAlpha(80)),
+              color: context.ledger.moss.withAlpha(20),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: context.ledger.moss.withAlpha(80)),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.lock_person_rounded, color: Colors.green, size: 32),
+                Icon(Icons.lock_person_rounded, color: context.ledger.moss, size: 32),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         '100% Local-First & Zero-Knowledge',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.green),
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: context.ledger.moss),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -323,11 +318,11 @@ class _BackupScreenState extends State<BackupScreen> {
           Text('Personal Cloud Sync (Google Drive / iCloud)', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
           const SizedBox(height: 8),
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.cloud_upload_outlined, color: Colors.blue),
+                  leading: Icon(Icons.cloud_upload_outlined, color: context.ledger.ink),
                   title: const Text('Export Encrypted Backup File'),
                   subtitle: const Text('AES-256 encrypted .fvbackup with all data and document photos'),
                   trailing: _working
@@ -337,7 +332,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.cloud_download_outlined, color: Colors.teal),
+                  leading: Icon(Icons.cloud_download_outlined, color: context.ledger.ink),
                   title: const Text('Restore Encrypted Backup File'),
                   subtitle: const Text('Pick a .fvbackup file from Drive, iCloud or this device'),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -360,11 +355,11 @@ class _BackupScreenState extends State<BackupScreen> {
           Text('Google Sheets & Spreadsheet Sync', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
           const SizedBox(height: 8),
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.file_download_outlined, color: Colors.green),
+                  leading: Icon(Icons.file_download_outlined, color: context.ledger.moss),
                   title: const Text('Export Everything to CSV'),
                   subtitle: const Text('Wealth, Vehicles, Properties, Receipts & Passwords'),
                   trailing: const Icon(Icons.copy_rounded),
@@ -372,7 +367,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.auto_awesome_rounded, color: Colors.amber),
+                  leading: Icon(Icons.auto_awesome_rounded, color: context.ledger.ochre),
                   title: const Text('Smart Import from Google Sheets'),
                   subtitle: const Text('Intelligently parses & distributes columns to modules'),
                   trailing: const Icon(Icons.chevron_right_rounded),

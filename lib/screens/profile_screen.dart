@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:uuid/uuid.dart';
 import '../models/family_member.dart';
 import '../services/storage_service.dart';
@@ -76,13 +77,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.people_alt_rounded, color: Colors.blue, size: 24),
-            SizedBox(width: 8),
-            Text('Family Members & Access'),
-          ],
-        ),
+        title: const Text('Profiles on this device'),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -90,13 +85,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.blue.withAlpha(20),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.blue.withAlpha(80)),
+              color: context.ledger.ink.withAlpha(20),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: context.ledger.ink.withAlpha(80)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.shield_outlined, color: Colors.blue, size: 28),
+                Icon(Icons.shield_outlined, color: context.ledger.ink, size: 28),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -134,7 +129,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             return Card(
               margin: const EdgeInsets.only(bottom: 12),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(6),
                 side: BorderSide(
                   color: isActive ? theme.colorScheme.primary : theme.colorScheme.outlineVariant.withAlpha(80),
                   width: isActive ? 2 : 1,
@@ -157,10 +152,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: Colors.green.withAlpha(30),
+                          color: context.ledger.moss.withAlpha(30),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Text('ACTIVE', style: TextStyle(color: Colors.green, fontSize: 10, fontWeight: FontWeight.bold)),
+                        child: Text('ACTIVE', style: TextStyle(color: context.ledger.moss, fontSize: 10, fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ],

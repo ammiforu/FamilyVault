@@ -7,6 +7,8 @@ import 'switch_controller.dart';
 import 'switch_engine.dart';
 import 'switch_models.dart';
 import 'vault_records_adapter.dart';
+import '../theme/app_theme.dart';
+import '../widgets/ledger.dart';
 
 /// Owner's screen for the dead man's switch ("Legacy release").
 class DeadMansSwitchScreen extends StatefulWidget {
@@ -81,9 +83,9 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
     final status = _c.status;
 
     return Scaffold(
-      appBar: AppBar(title: const Text("Dead Man's Switch")),
+      appBar: AppBar(title: const Text('If I go quiet')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
         children: [
           if (_c.isLocalOnly) _localOnlyBanner(theme),
           if (!_c.isLocalOnly && _c.unreachableContacts.isNotEmpty)
@@ -162,75 +164,101 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
       );
 
   Widget _statusCard(ThemeData theme, SwitchStatus s) {
-    final (label, color, icon) = switch (s.phase) {
-      SwitchPhase.disabled => ('Off', Colors.grey, Icons.power_settings_new_rounded),
-      SwitchPhase.healthy => ('Armed', Colors.green, Icons.verified_user_rounded),
-      SwitchPhase.reminderWindow => ('Check-in due soon', Colors.orange, Icons.notifications_active_rounded),
-      SwitchPhase.overdue => ('Check-in missed: grace period', Colors.deepOrange, Icons.warning_amber_rounded),
-      SwitchPhase.triggered => ('Release triggered', Colors.red, Icons.lock_open_rounded),
-      SwitchPhase.released => ('Released', Colors.red, Icons.outbox_rounded),
+    final l = context.ledger;
+    final (label, color) = switch (s.phase) {
+      SwitchPhase.disabled => ('Off', l.muted),
+      SwitchPhase.healthy => ('Armed', l.moss),
+      SwitchPhase.reminderWindow => ('Check-in due soon', l.ochre),
+      SwitchPhase.overdue => ('Check-in missed: grace period', l.wax),
+      SwitchPhase.triggered => ('Release triggered', l.wax),
+      SwitchPhase.released => ('Released', l.wax),
     };
     final p = _c.config.policy;
     final armed = p.enabled && s.phase != SwitchPhase.released;
+    final owner = _owner().trim();
+    final day = DateFormat('d MMM');
 
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Icon(icon, color: color),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(label,
-                    key: const Key('dms_status_label'),
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold, color: color)),
-              ),
-            ]),
-            const SizedBox(height: 8),
-            if (armed) ...[
-              Text('Last check-in: ${_fmt(p.lastCheckIn)}'),
-              Text('Next check-in due: ${_fmt(s.dueAt)}'
-                  '${s.timeUntilDue == null ? '' : ' (${_days(s.timeUntilDue!)})'}'),
-              Text('Records released after: ${_fmt(s.releaseAt)}'),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  key: const Key('dms_check_in'),
-                  icon: const Icon(Icons.favorite_rounded),
-                  label: const Text("I'm OK. Check in"),
-                  onPressed: () async {
-                    await _c.checkIn(records: _records(), ownerName: _owner());
-                    _snack('Checked in. Timer reset.');
-                  },
-                ),
-              ),
-              TextButton(onPressed: _confirmDisarm, child: const Text('Turn off')),
-            ] else
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'If you stop checking in, the people you choose receive the '
-                    'records you picked for them. Opening the vault counts as a '
-                    'check-in.',
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    key: const Key('dms_arm'),
-                    icon: const Icon(Icons.shield_moon_rounded),
-                    label: const Text('Turn on'),
-                    onPressed: _arm,
-                  ),
-                ],
-              ),
-          ],
+    final head = Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(label,
+              key: const Key('dms_status_label'),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: color)),
         ),
-      ),
+      ]),
+    );
+
+    if (!armed) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          head,
+          const SizedBox(height: 6),
+          Text(
+            'If you stop checking in, the people you choose receive the '
+            'records you picked for them. Opening the vault counts as a '
+            'check-in.',
+            style: theme.textTheme.bodyLarge?.copyWith(color: l.muted),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            key: const Key('dms_arm'),
+            onPressed: _arm,
+            child: const Text('Turn on'),
+          ),
+        ],
+      );
+    }
+
+    final lead = TextStyle(fontFamily: AppFonts.mono, fontSize: 12, color: l.muted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        head,
+        const SizedBox(height: 24),
+        Center(
+          child: WaxSeal(
+            key: const Key('dms_check_in'),
+            initial: owner.isEmpty ? 'F' : owner[0].toUpperCase(),
+            onPressed: () async {
+              await _c.checkIn(records: _records(), ownerName: _owner());
+              _snack('Checked in. Timer reset.');
+            },
+          ),
+        ),
+        const SizedBox(height: 18),
+        if (p.lastCheckIn != null)
+          Center(child: SignatureLine('${owner.isEmpty ? 'Signed' : owner}, ${day.format(p.lastCheckIn!.toLocal())}')),
+        const SizedBox(height: 8),
+        Center(
+          child: Text(
+            s.timeUntilDue == null
+                ? 'Press the seal to check in'
+                : 'Next check-in by ${day.format(s.dueAt!.toLocal())} (${_days(s.timeUntilDue!)})',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: l.muted, fontFeatures: AppFonts.tabular),
+          ),
+        ),
+        const SizedBox(height: 20),
+        LedgerRow(
+          topRule: true,
+          lead: Text('DUE', style: lead),
+          title: 'Reminders to you, then a grace period',
+          trailing: Text(_fmt(s.dueAt), style: TextStyle(fontSize: 12, color: l.muted)),
+        ),
+        LedgerRow(
+          lead: Text('RELEASE', style: lead.copyWith(color: l.wax)),
+          title: 'Trusted people receive their records',
+          trailing: Text(_fmt(s.releaseAt), style: TextStyle(fontSize: 12, color: l.muted)),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(onPressed: _confirmDisarm, child: const Text('Turn off')),
+        ),
+      ],
     );
   }
 
@@ -277,7 +305,7 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
   Widget _timingCard(ThemeData theme, SwitchPolicy p) {
     Future<void> save() => _c.saveChanges();
     return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Column(
@@ -348,7 +376,7 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
     final rule = _c.config.ruleFor(c.id);
     final count = const ReleaseBuilder().select(rule, _records()).length;
     return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       child: ListTile(
         leading: CircleAvatar(child: Text(c.name.isEmpty ? '?' : c.name[0].toUpperCase())),
         title: Text(c.name.isEmpty ? 'Unnamed' : c.name),

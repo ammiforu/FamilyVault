@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -31,7 +32,7 @@ class WarrantyScreen extends StatefulWidget {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => Padding(
           padding: EdgeInsets.only(
@@ -50,7 +51,7 @@ class WarrantyScreen extends StatefulWidget {
                   children: [
                     Text(
                       isEdit ? 'Edit Receipt & Warranty' : 'Add Receipt & Warranty',
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
+                      style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 24),
                     ),
                     IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(ctx).pop(false)),
                   ],
@@ -137,7 +138,7 @@ class WarrantyScreen extends StatefulWidget {
                 if (imagePath.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(6),
                     child: kIsWeb
                         ? Image.network(imagePath, height: 110, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Text('Receipt photo attached'))
                         : Image.file(File(imagePath), height: 110, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Text('Receipt photo attached')),
@@ -157,7 +158,7 @@ class WarrantyScreen extends StatefulWidget {
                     ),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.calendar_today_rounded, color: Colors.blue),
+                      leading: Icon(Icons.calendar_today_rounded, color: context.ledger.ink),
                       title: Text('Purchased: ${DateFormat.yMMMd().format(purchaseDate)}'),
                       trailing: TextButton(
                         onPressed: () async {
@@ -185,7 +186,7 @@ class WarrantyScreen extends StatefulWidget {
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                     ),
                     icon: const Icon(Icons.receipt_long_rounded),
                     label: Text(isEdit ? 'Save Changes' : 'Save Receipt & Warranty', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -260,13 +261,7 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.verified_user_rounded, color: Colors.teal, size: 24),
-            SizedBox(width: 8),
-            Text('Receipts & Warranties'),
-          ],
-        ),
+        title: const Text('Receipts & Warranties'),
       ),
       body: Column(
         children: [
@@ -276,16 +271,16 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.teal.withAlpha(25),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.teal.withAlpha(80)),
+                color: context.ledger.ink.withAlpha(25),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: context.ledger.ink.withAlpha(80)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   Column(
                     children: [
-                      const Text('Active Warranties', style: TextStyle(fontSize: 12, color: Colors.teal, fontWeight: FontWeight.w600)),
+                      Text('Active Warranties', style: TextStyle(fontSize: 12, color: context.ledger.ink, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 2),
                       Text('$activeCount Active', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                     ],
@@ -293,9 +288,9 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
                   Container(width: 1, height: 30, color: theme.colorScheme.outlineVariant),
                   Column(
                     children: [
-                      const Text('Total Covered Value', style: TextStyle(fontSize: 12, color: Colors.green, fontWeight: FontWeight.w600)),
+                      Text('Total Covered Value', style: TextStyle(fontSize: 12, color: context.ledger.moss, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 2),
-                      Text(currencyFormat.format(totalInsuredValue), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.green)),
+                      Text(currencyFormat.format(totalInsuredValue), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: context.ledger.moss)),
                     ],
                   ),
                 ],
@@ -312,7 +307,7 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
                 prefixIcon: const Icon(Icons.search_rounded),
                 filled: true,
                 isDense: true,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide.none),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(icon: const Icon(Icons.clear), onPressed: () => setState(() => _searchQuery = ''))
                     : null,
@@ -329,7 +324,7 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.receipt_outlined, size: 64, color: Colors.grey),
+                        Icon(Icons.receipt_outlined, size: 64, color: context.ledger.muted),
                         const SizedBox(height: 8),
                         const Text('No receipts found.'),
                         TextButton(
@@ -349,20 +344,20 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
                       final isExpired = item.isExpired;
                       final daysLeft = item.daysUntilWarrantyExpires;
 
-                      Color badgeColor = Colors.green;
+                      Color badgeColor = context.ledger.moss;
                       String badgeText = '$daysLeft days left';
                       if (isExpired) {
-                        badgeColor = Colors.red;
+                        badgeColor = context.ledger.wax;
                         badgeText = 'Expired';
                       } else if (daysLeft <= 30) {
-                        badgeColor = Colors.orange;
+                        badgeColor = context.ledger.ochre;
                         badgeText = 'Expires soon ($daysLeft d)';
                       }
 
                       return Card(
                         margin: const EdgeInsets.only(bottom: 12),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(6),
                           side: BorderSide(color: theme.colorScheme.outlineVariant.withAlpha(80)),
                         ),
                         child: Padding(
@@ -376,10 +371,10 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
                                   Container(
                                     padding: const EdgeInsets.all(10),
                                     decoration: BoxDecoration(
-                                      color: Colors.teal.withAlpha(25),
-                                      borderRadius: BorderRadius.circular(12),
+                                      color: context.ledger.ink.withAlpha(25),
+                                      borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: const Icon(Icons.receipt_long_rounded, color: Colors.teal, size: 24),
+                                    child: Icon(Icons.receipt_long_rounded, color: context.ledger.ink, size: 24),
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
@@ -421,14 +416,14 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
                                 children: [
                                   Text(
                                     'Purchased: ${DateFormat.yMMMd().format(item.purchaseDate)}',
-                                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                                    style: TextStyle(fontSize: 12, color: context.ledger.muted),
                                   ),
                                   Text(
                                     'Expiry: ${DateFormat.yMMMd().format(item.warrantyExpiryDate)}',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
-                                      color: isExpired ? Colors.red : null,
+                                      color: isExpired ? context.ledger.wax : null,
                                     ),
                                   ),
                                 ],
@@ -438,7 +433,7 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
                                 const SizedBox(height: 6),
                                 Row(
                                   children: [
-                                    const Text('S/N: ', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                    Text('S/N: ', style: TextStyle(fontSize: 12, color: context.ledger.muted)),
                                     Text(item.serialNumber, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
                                     IconButton(
                                       icon: const Icon(Icons.copy_rounded, size: 14),
@@ -468,8 +463,8 @@ class _WarrantyScreenState extends State<WarrantyScreen> {
                                     },
                                   ),
                                   TextButton.icon(
-                                    icon: const Icon(Icons.delete_outline, size: 16, color: Colors.red),
-                                    label: const Text('Delete', style: TextStyle(color: Colors.red)),
+                                    icon: Icon(Icons.delete_outline, size: 16, color: context.ledger.wax),
+                                    label: Text('Delete', style: TextStyle(color: context.ledger.wax)),
                                     onPressed: () async {
                                       await StorageService.instance.deleteWarranty(item.id);
                                       setState(() {});
