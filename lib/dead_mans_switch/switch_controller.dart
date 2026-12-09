@@ -104,7 +104,7 @@ class SwitchController extends ChangeNotifier {
   /// Saves edits made directly to [config] (contacts, rules, timing).
   Future<void> saveChanges() async {
     await _persist();
-    if (_config.policy.enabled) await backend.pushPolicy(_config.policy);
+    if (_config.policy.enabled) await _pushToServer();
   }
 
   /// Turns the switch on, starting a fresh check-in cycle. Returns problems
@@ -120,8 +120,7 @@ class SwitchController extends ChangeNotifier {
       ..lastCheckIn = _clock();
     _config.sentReminderKeys.clear();
     await _persist();
-    await backend.pushPolicy(p);
-    await backend.recordCheckIn(p.lastCheckIn!);
+    if (await _pushToServer()) await _reportCheckIn(p.lastCheckIn!);
     if (records != null) await escrow(records, ownerName ?? '');
     return const [];
   }
@@ -132,8 +131,15 @@ class SwitchController extends ChangeNotifier {
       ..triggeredAt = null;
     _config.sentReminderKeys.clear();
     await _persist();
-    await backend.pushPolicy(_config.policy);
-    await backend.clearEscrow();
+    if (await _pushToServer()) {
+      try {
+        await backend.clearEscrow();
+      } catch (e) {
+        lastSyncError = 'The switch is off here, but the server could not be updated yet.';
+        debugPrint('Dead man\'s switch clear escrow failed: $e');
+        notifyListeners();
+      }
+    }
   }
 
   /// "I'm OK." Resets the timer. Also cancels a trigger that hasn't released.
@@ -149,9 +155,48 @@ class SwitchController extends ChangeNotifier {
       (notifier as InAppReminderNotifier).pending.clear();
     }
     await _persist();
-    await backend.recordCheckIn(now);
+    // Push the policy first: if the switch was armed before signing in, the
+    // server has no row yet and the check-in alone would be rejected.
+    if (await _pushToServer()) await _reportCheckIn(now);
     // Refresh escrow so recipients get the vault as it is today.
     if (records != null) await escrow(records, ownerName ?? '');
+  }
+
+  /// Last error talking to the server, shown on the switch screen.
+  String? lastSyncError;
+
+  /// Makes sure the server knows about an armed switch. Call after signing in
+  /// to Family Sharing: a switch armed while signed out never reached it.
+  Future<void> syncWithServer({List<ReleasableRecord>? records, String? ownerName}) async {
+    if (!_loaded) await load();
+    final p = _config.policy;
+    if (!p.enabled || p.releasedAt != null || !backend.isConnected) return;
+    if (await _pushToServer()) await _reportCheckIn(p.lastCheckIn ?? _clock());
+    if (records != null) await escrow(records, ownerName ?? '');
+  }
+
+  Future<bool> _pushToServer() async {
+    if (!backend.isConnected) return false;
+    try {
+      await backend.pushPolicy(_config.policy);
+      lastSyncError = null;
+      return true;
+    } catch (e) {
+      lastSyncError = 'Could not reach the server, your switch is only on this device for now.';
+      debugPrint('Dead man\'s switch sync failed: $e');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> _reportCheckIn(DateTime at) async {
+    try {
+      await backend.recordCheckIn(at);
+    } catch (e) {
+      lastSyncError = 'Your check-in was saved here but did not reach the server.';
+      debugPrint('Dead man\'s switch check-in failed: $e');
+      notifyListeners();
+    }
   }
 
   /// Called when the owner unlocks the vault with their PIN.
@@ -211,7 +256,8 @@ class SwitchController extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      lastEscrowError = e.toString();
+      lastEscrowError = 'the release packages could not be saved. They will be retried at your next check-in.';
+      debugPrint('Dead man\'s switch escrow failed: $e');
       notifyListeners();
       return false;
     }
