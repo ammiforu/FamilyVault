@@ -10,16 +10,17 @@ import '../models/property_asset.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ledger.dart';
 
 class PropertyScreen extends StatefulWidget {
   const PropertyScreen({super.key});
 
   static const List<String> _propertyTypes = [
-    'Primary Home',
-    'Apartment / Condo',
-    'Land / Plot',
-    'Vacation Home',
-    'Rental Property',
+    'Primary home',
+    'Apartment or condo',
+    'Land or plot',
+    'Holiday home',
+    'Rental property',
   ];
 
   static Future<bool> showAddPropertySheet(BuildContext context, [PropertyAsset? prop]) async {
@@ -37,7 +38,7 @@ class PropertyScreen extends StatefulWidget {
     final notesCtrl = TextEditingController(text: prop?.notes ?? '');
     final memberCtrl = TextEditingController(text: prop?.assignedMember ?? 'Entire Family');
 
-    String selectedType = prop?.propertyType ?? 'Primary Home';
+    String selectedType = prop?.propertyType ?? 'Primary home';
     double? selectedLat = prop?.latitude ?? 30.2672;
     double? selectedLng = prop?.longitude ?? -97.7431;
     bool hasPickedLocation = prop?.latitude != null && prop?.longitude != null;
@@ -62,7 +63,7 @@ class PropertyScreen extends StatefulWidget {
             if (key.isEmpty) {
               ScaffoldMessenger.of(ctx).showSnackBar(
                 const SnackBar(
-                  content: Text('Add your RentCast API key in More → Vault Security → Live Valuation APIs.'),
+                  content: Text('Add your RentCast key in More → Security, appearance & APIs.'),
                   behavior: SnackBarBehavior.floating,
                 ),
               );
@@ -90,7 +91,7 @@ class PropertyScreen extends StatefulWidget {
                   if (res.yearBuilt > 0 && yearBuiltCtrl.text.isEmpty) yearBuiltCtrl.text = res.yearBuilt.toString();
                   ScaffoldMessenger.of(ctx).showSnackBar(
                     SnackBar(
-                      content: Text('✓ Live RentCast AVM: \$${res.price.toStringAsFixed(0)}'),
+                      content: Text('RentCast estimate: \$${res.price.toStringAsFixed(0)}'),
                       backgroundColor: context.ledger.moss,
                       behavior: SnackBarBehavior.floating,
                     ),
@@ -142,32 +143,12 @@ class PropertyScreen extends StatefulWidget {
                 bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
                 left: 20,
                 right: 20,
-                top: 14,
+                top: 0,
               ),
               child: ListView(
                 controller: scrollCtrl,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Theme.of(ctx).colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        isEdit ? 'Edit Property' : 'Pin Address / Property',
-                        style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 24),
-                      ),
-                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(ctx).pop(false)),
-                    ],
-                  ),
+                  SheetTitle(isEdit ? 'Edit home or land' : 'Add a home or land', onClose: () => Navigator.of(ctx).pop(false)),
                   const SizedBox(height: 8),
 
                   // 1. PROPERTY TYPE CHIPS
@@ -177,7 +158,7 @@ class PropertyScreen extends StatefulWidget {
                     children: _propertyTypes.map((t) {
                       return ChoiceChip(
                         label: Text(t, style: const TextStyle(fontSize: 12)),
-                        selected: selectedType == t,
+                        selected: selectedType.toLowerCase() == t.toLowerCase(),
                         onSelected: (_) => setModalState(() => selectedType = t),
                       );
                     }).toList(),
@@ -190,8 +171,8 @@ class PropertyScreen extends StatefulWidget {
                     onChanged: onAddressChanged,
                     onSubmitted: runSearch,
                     decoration: InputDecoration(
-                      labelText: 'Search Address *',
-                      hintText: 'Type street, city, or zip code...',
+                      labelText: 'Search for the address',
+                      hintText: 'Street, city or postcode',
                       prefixIcon: const Icon(Icons.search_rounded),
                       border: const OutlineInputBorder(),
                       suffixIcon: isSearching
@@ -226,7 +207,7 @@ class PropertyScreen extends StatefulWidget {
                     Padding(
                       padding: EdgeInsets.only(top: 6),
                       child: Text(
-                        'No exact match found—try including your city/zip, or tap directly on the map below to drop a pin!',
+                        'No exact match. Add the city or postcode, or tap the map to drop a pin.',
                         style: TextStyle(fontSize: 11, color: context.ledger.ochre),
                       ),
                     ),
@@ -283,10 +264,10 @@ class PropertyScreen extends StatefulWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Tap anywhere on map to drop pin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.ledger.muted)),
+                      Text('Or tap the map to drop a pin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.ledger.muted)),
                       if (hasPickedLocation)
                         Text(
-                          '✓ Pinned (${selectedLat!.toStringAsFixed(4)}, ${selectedLng!.toStringAsFixed(4)})',
+                          'Pinned (${selectedLat!.toStringAsFixed(4)}, ${selectedLng!.toStringAsFixed(4)})',
                           style: TextStyle(fontSize: 11, color: context.ledger.moss, fontWeight: FontWeight.bold),
                         ),
                     ],
@@ -350,8 +331,8 @@ class PropertyScreen extends StatefulWidget {
                   TextField(
                     controller: titleCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'Property Nickname (auto-filled from address)',
-                      hintText: 'e.g. Primary Home, Parents House',
+                      labelText: 'Name (filled in from the address)',
+                      hintText: 'e.g. Our home, Parents’ house',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -365,7 +346,7 @@ class PropertyScreen extends StatefulWidget {
                           controller: sqFtCtrl,
                           keyboardType: TextInputType.number,
                           decoration: InputDecoration(
-                            labelText: isFetchingOsm ? 'Detecting Sq Ft...' : 'Sq Ft (auto-detected if mapped)',
+                            labelText: isFetchingOsm ? 'Looking up size…' : 'Size',
                             border: const OutlineInputBorder(),
                             suffixText: 'sq ft',
                           ),
@@ -394,7 +375,7 @@ class PropertyScreen extends StatefulWidget {
                       alignment: Alignment.centerRight,
                       child: TextButton.icon(
                         icon: const Icon(Icons.open_in_new_rounded, size: 15),
-                        label: const Text('Lookup Sq Ft & Value on Zillow', style: TextStyle(fontSize: 12)),
+                        label: const Text('Look up size and value on Zillow', style: TextStyle(fontSize: 12)),
                         onPressed: () {
                           final slug = Uri.encodeComponent(addressCtrl.text.trim().replaceAll(' ', '-'));
                           launchUrl(Uri.parse('https://www.zillow.com/homes/${slug}_rb/'), mode: LaunchMode.externalApplication);
@@ -406,7 +387,7 @@ class PropertyScreen extends StatefulWidget {
                   // 5. PROGRESSIVE DISCLOSURE FOR FINANCIAL / DEED DETAILS
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
-                    title: const Text('Optional Valuation & Deed Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    title: const Text('Value and deed details (optional)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                     children: [
                       const SizedBox(height: 8),
                       Row(
@@ -416,12 +397,12 @@ class PropertyScreen extends StatefulWidget {
                             child: TextField(
                               controller: valueCtrl,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(labelText: 'Market Value', prefixText: '\$ ', border: OutlineInputBorder()),
+                              decoration: const InputDecoration(labelText: 'Market value', prefixText: '\$ ', border: OutlineInputBorder()),
                             ),
                           ),
                           const SizedBox(width: 8),
                           IconButton.filledTonal(
-                            tooltip: 'Fetch Live Value (RentCast)',
+                            tooltip: 'Fetch live value (RentCast)',
                             onPressed: isFetchingValue ? null : fetchLivePropertyValue,
                             icon: isFetchingValue
                                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
@@ -433,7 +414,7 @@ class PropertyScreen extends StatefulWidget {
                             child: TextField(
                               controller: mortgageCtrl,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(labelText: 'Mortgage Left', prefixText: '\$ ', border: OutlineInputBorder()),
+                              decoration: const InputDecoration(labelText: 'Mortgage left', prefixText: '\$ ', border: OutlineInputBorder()),
                             ),
                           ),
                         ],
@@ -445,14 +426,14 @@ class PropertyScreen extends StatefulWidget {
                             child: TextField(
                               controller: purchaseCtrl,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(labelText: 'Purchase Price', prefixText: '\$ ', border: OutlineInputBorder()),
+                              decoration: const InputDecoration(labelText: 'Purchase price', prefixText: '\$ ', border: OutlineInputBorder()),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: TextField(
                               controller: parcelCtrl,
-                              decoration: const InputDecoration(labelText: 'Parcel / Deed #', border: OutlineInputBorder()),
+                              decoration: const InputDecoration(labelText: 'Parcel or deed number', border: OutlineInputBorder()),
                             ),
                           ),
                         ],
@@ -460,12 +441,12 @@ class PropertyScreen extends StatefulWidget {
                       const SizedBox(height: 10),
                       TextField(
                         controller: memberCtrl,
-                        decoration: const InputDecoration(labelText: 'Owner / Family Member', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(labelText: 'Owner', border: OutlineInputBorder()),
                       ),
                       const SizedBox(height: 10),
                       TextField(
                         controller: notesCtrl,
-                        decoration: const InputDecoration(labelText: 'Notes (Sq ft, lot size, deed location)', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(labelText: 'Notes (lot size, where the deed is kept)', border: OutlineInputBorder()),
                       ),
                       const SizedBox(height: 8),
                     ],
@@ -474,17 +455,12 @@ class PropertyScreen extends StatefulWidget {
 
                   SizedBox(
                     width: double.infinity,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                      ),
-                      icon: const Icon(Icons.pin_drop_rounded),
-                      label: Text(isEdit ? 'Save Changes' : 'Save & Pin Property', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    child: FilledButton(
+                      child: Text(isEdit ? 'Save changes' : 'Save home'),
                       onPressed: () async {
                         if (titleCtrl.text.trim().isEmpty && addressCtrl.text.trim().isEmpty) {
                           ScaffoldMessenger.of(ctx).showSnackBar(
-                            const SnackBar(content: Text('Please enter or pick an address'), behavior: SnackBarBehavior.floating),
+                            const SnackBar(content: Text('Enter or pick an address first'), behavior: SnackBarBehavior.floating),
                           );
                           return;
                         }
@@ -546,7 +522,7 @@ class _PropertyScreenState extends State<PropertyScreen> {
     if (key.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Add your RentCast API key in More → Vault Security → Live Valuation APIs.'),
+          content: Text('Add your RentCast key in More → Security, appearance & APIs.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -580,8 +556,8 @@ class _PropertyScreenState extends State<PropertyScreen> {
         SnackBar(
           content: Text(
             updatedCount > 0
-                ? '✓ Synced live values for $updatedCount propert${updatedCount == 1 ? 'y' : 'ies'}!'
-                : 'Could not update property values. Check addresses or API key.',
+                ? 'Updated values for $updatedCount propert${updatedCount == 1 ? 'y' : 'ies'}.'
+                : 'Could not update values. Check the addresses or the API key.',
           ),
           backgroundColor: updatedCount > 0 ? context.ledger.moss : context.ledger.wax,
           behavior: SnackBarBehavior.floating,
@@ -605,7 +581,7 @@ class _PropertyScreenState extends State<PropertyScreen> {
       if (mounted) {
         Clipboard.setData(ClipboardData(text: prop.fullAddress));
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Address copied to clipboard!'), behavior: SnackBarBehavior.floating),
+          const SnackBar(content: Text('Address copied'), behavior: SnackBarBehavior.floating),
         );
       }
     }
@@ -620,324 +596,145 @@ class _PropertyScreenState extends State<PropertyScreen> {
     }
   }
 
+  Future<void> _add([PropertyAsset? p]) async {
+    if (await PropertyScreen.showAddPropertySheet(context, p)) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final l = context.ledger;
     final properties = StorageService.instance.properties;
     final totalRealEstateValue = properties.fold(0.0, (s, p) => s + p.estimatedMarketValue);
     final totalEquity = properties.fold(0.0, (s, p) => s + p.equity);
+    final totalMortgage = properties.fold(0.0, (s, p) => s + p.mortgageRemaining);
 
     final pinnedProperties = properties.where((p) => p.latitude != null && p.longitude != null).toList();
     final initialCenter = pinnedProperties.isNotEmpty
         ? LatLng(pinnedProperties.first.latitude!, pinnedProperties.first.longitude!)
         : const LatLng(39.8283, -98.5795);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Homes & land'),
-        actions: [
-          IconButton(
-            icon: _isSyncingValues
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.sync_rounded),
-            tooltip: 'Sync Live Home Values (RentCast)',
-            onPressed: _isSyncingValues ? null : _syncAllPropertyValues,
-          ),
-          IconButton(
-            icon: Icon(_showMap ? Icons.view_list_rounded : Icons.map_rounded),
-            tooltip: _showMap ? 'Hide Map' : 'Show Map',
-            onPressed: () => setState(() => _showMap = !_showMap),
-          ),
-        ],
-      ),
-      body: ResponsiveContent(
-        child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
-        children: [
-          if (_showMap) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: SizedBox(
-                height: 230,
-                child: Stack(
-                  children: [
-                    FlutterMap(
-                      mapController: _mainMapController,
-                      options: MapOptions(
-                        initialCenter: initialCenter,
-                        initialZoom: pinnedProperties.isNotEmpty ? 10.5 : 3.5,
-                      ),
-                      children: [
-                        TileLayer(
-                          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                          userAgentPackageName: 'com.familyvault.app.family_vault',
-                        ),
-                        MarkerLayer(
-                          markers: pinnedProperties.map((p) {
-                            return Marker(
-                              point: LatLng(p.latitude!, p.longitude!),
-                              width: 120,
-                              height: 60,
-                              child: GestureDetector(
-                                onTap: () async {
-                                  if (await PropertyScreen.showAddPropertySheet(context, p)) setState(() {});
-                                },
-                                child: Column(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: context.ledger.ink,
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: context.ledger.ink),
-                                      ),
-                                      child: Text(
-                                        p.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                                      ),
-                                    ),
-                                    Icon(Icons.location_pin, color: context.ledger.wax, size: 32),
-                                  ],
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ],
-                    ),
-                    Positioned(
-                      bottom: 10,
-                      right: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withAlpha(170),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          '${pinnedProperties.length} Pinned on Map',
-                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
-
+    return LedgerPage(
+      title: 'Homes & land',
+      kicker: '${properties.length} RECORDED · ${pinnedProperties.length} ON THE MAP',
+      maxWidth: 900,
+      actions: [
+        IconButton(
+          icon: _isSyncingValues
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.sync_rounded),
+          tooltip: 'Update values (RentCast)',
+          onPressed: _isSyncingValues ? null : _syncAllPropertyValues,
+        ),
+        IconButton(
+          icon: Icon(_showMap ? Icons.view_list_rounded : Icons.map_outlined),
+          tooltip: _showMap ? 'Hide map' : 'Show map',
+          onPressed: () => setState(() => _showMap = !_showMap),
+        ),
+        const SizedBox(width: 4),
+        FilledButton(onPressed: _add, child: const Text('Add')),
+      ],
+      children: [
+        FigureStrip([
+          ('Value', currencyFormat.format(totalRealEstateValue), null),
+          ('Mortgages', currencyFormat.format(totalMortgage), totalMortgage > 0 ? l.wax : null),
+          ('Equity', currencyFormat.format(totalEquity), l.moss),
+        ]),
+        if (_showMap) ...[
+          const SizedBox(height: 20),
           Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: context.ledger.ink.withAlpha(25),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: context.ledger.ink.withAlpha(80)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+            height: 240,
+            decoration: BoxDecoration(border: Border.all(color: l.rule)),
+            child: FlutterMap(
+              mapController: _mainMapController,
+              options: MapOptions(
+                initialCenter: initialCenter,
+                initialZoom: pinnedProperties.isNotEmpty ? 10.5 : 3.5,
+              ),
               children: [
-                Column(
-                  children: [
-                    Text('Total Real Estate', style: TextStyle(fontSize: 12, color: context.ledger.ink, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    Text(currencyFormat.format(totalRealEstateValue), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                  ],
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.familyvault.app.family_vault',
                 ),
-                Container(width: 1, height: 30, color: theme.colorScheme.outlineVariant),
-                Column(
-                  children: [
-                    Text('Home Equity', style: TextStyle(fontSize: 12, color: context.ledger.moss, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    Text(currencyFormat.format(totalEquity), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: context.ledger.moss)),
-                  ],
+                MarkerLayer(
+                  markers: pinnedProperties.map((p) {
+                    return Marker(
+                      point: LatLng(p.latitude!, p.longitude!),
+                      width: 120,
+                      height: 60,
+                      child: GestureDetector(
+                        onTap: () => _add(p),
+                        child: Column(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              color: l.ink,
+                              child: Text(
+                                p.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: l.paper, fontSize: 10, fontWeight: FontWeight.w500),
+                              ),
+                            ),
+                            Icon(Icons.location_pin, color: l.wax, size: 32),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Properties & Land (${properties.length})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              FilledButton.icon(
-                icon: const Icon(Icons.add_location_alt_rounded, size: 18),
-                label: const Text('Pin Address'),
-                onPressed: () async {
-                  if (await PropertyScreen.showAddPropertySheet(context)) setState(() {});
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          if (properties.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(
-                  child: Column(
-                    children: [
-                      Icon(Icons.roofing_outlined, size: 48, color: context.ledger.muted),
-                      const SizedBox(height: 8),
-                      const Text('No properties or land recorded yet.'),
-                      const SizedBox(height: 8),
-                      FilledButton.tonal(
-                        onPressed: () async {
-                          if (await PropertyScreen.showAddPropertySheet(context)) setState(() {});
-                        },
-                        child: const Text('Search & Pin First Address'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            )
-          else
-            ...properties.map((p) {
-              return Card(
-                margin: const EdgeInsets.only(bottom: 16),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: context.ledger.ink.withAlpha(25),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Icon(Icons.home_rounded, color: context.ledger.ink, size: 24),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(p.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-                                Text(
-                                  [
-                                    p.propertyType,
-                                    if (p.squareFeet > 0) '${NumberFormat.decimalPattern().format(p.squareFeet)} sq ft',
-                                    if (p.bedrooms > 0) '${p.bedrooms.toStringAsFixed(p.bedrooms % 1 == 0 ? 0 : 1)} bd',
-                                    if (p.bathrooms > 0) '${p.bathrooms.toStringAsFixed(p.bathrooms % 1 == 0 ? 0 : 1)} ba',
-                                  ].join(' • '),
-                                  style: theme.textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                          PopupMenuButton<String>(
-                            onSelected: (action) async {
-                              if (action == 'edit') {
-                                if (await PropertyScreen.showAddPropertySheet(context, p)) setState(() {});
-                              } else if (action == 'delete') {
-                                await StorageService.instance.deleteProperty(p.id);
-                                setState(() {});
-                              }
-                            },
-                            itemBuilder: (ctx) => [
-                              const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                              PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: context.ledger.wax))),
-                            ],
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest.withAlpha(120),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.pin_drop_rounded, color: context.ledger.wax, size: 22),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    p.fullAddress.isEmpty ? 'No address set' : p.fullAddress,
-                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                                  ),
-                                  if (p.latitude != null && p.longitude != null)
-                                    Text(
-                                      'Pinned: ${p.latitude!.toStringAsFixed(4)}, ${p.longitude!.toStringAsFixed(4)}',
-                                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 10, color: context.ledger.moss),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Focus on In-App Map',
-                              icon: const Icon(Icons.center_focus_strong_rounded, size: 20),
-                              onPressed: () => _focusPropertyOnMap(p),
-                            ),
-                            FilledButton.tonalIcon(
-                              style: FilledButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                visualDensity: VisualDensity.compact,
-                              ),
-                              icon: const Icon(Icons.directions_rounded, size: 16),
-                              label: const Text('Navigate'),
-                              onPressed: () => _openExternalMapPin(p),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Est. Value', style: TextStyle(fontSize: 11, color: context.ledger.muted)),
-                              Text(currencyFormat.format(p.estimatedMarketValue), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                            ],
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Mortgage Debt', style: TextStyle(fontSize: 11, color: context.ledger.muted)),
-                              Text(currencyFormat.format(p.mortgageRemaining), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: context.ledger.wax)),
-                            ],
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text('Home Equity', style: TextStyle(fontSize: 11, color: context.ledger.muted)),
-                              Text(currencyFormat.format(p.equity), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: context.ledger.moss)),
-                            ],
-                          ),
-                        ],
-                      ),
-
-                      if (p.notes.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          p.notes,
-                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              );
-            }),
         ],
+        const SectionHead('Recorded'),
+        if (properties.isEmpty)
+          EmptyNote('No homes or land recorded yet.', actionLabel: 'Add the first one', onAction: _add)
+        else
+          for (var i = 0; i < properties.length; i++) _entry(properties[i], first: i == 0),
+      ],
+    );
+  }
+
+  Widget _entry(PropertyAsset p, {bool first = false}) {
+    final l = context.ledger;
+    final hasPin = p.latitude != null && p.longitude != null;
+    return Entry(
+      topRule: first,
+      title: p.title,
+      meta: [
+        p.propertyType,
+        if (p.squareFeet > 0) '${NumberFormat.decimalPattern().format(p.squareFeet)} sq ft',
+        if (p.bedrooms > 0) '${p.bedrooms.toStringAsFixed(p.bedrooms % 1 == 0 ? 0 : 1)} bed',
+        if (p.bathrooms > 0) '${p.bathrooms.toStringAsFixed(p.bathrooms % 1 == 0 ? 0 : 1)} bath',
+      ].join(' · '),
+      figure: currencyFormat.format(p.estimatedMarketValue),
+      menu: EntryMenu(
+        onEdit: () => _add(p),
+        onDelete: () async {
+          await StorageService.instance.deleteProperty(p.id);
+          setState(() {});
+        },
       ),
-      ),
+      children: [
+        if (p.fullAddress.isNotEmpty)
+          Text(p.fullAddress, style: TextStyle(fontSize: 14, color: l.ink)),
+        const SizedBox(height: 10),
+        Facts([
+          ('Mortgage', currencyFormat.format(p.mortgageRemaining)),
+          ('Equity', currencyFormat.format(p.equity)),
+          if (p.parcelNumber.isNotEmpty) ('Parcel', p.parcelNumber),
+          if (p.assignedMember.isNotEmpty) ('Owner', p.assignedMember),
+        ]),
+        if (p.notes.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(p.notes, style: TextStyle(fontSize: 13, color: l.muted)),
+        ],
+        const SizedBox(height: 4),
+        Wrap(spacing: 16, children: [
+          if (hasPin) TextButton(onPressed: () => _focusPropertyOnMap(p), child: const Text('Show on map')),
+          TextButton(onPressed: () => _openExternalMapPin(p), child: const Text('Directions')),
+        ]),
+      ],
     );
   }
 }

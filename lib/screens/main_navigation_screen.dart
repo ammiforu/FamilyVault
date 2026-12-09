@@ -200,9 +200,9 @@ class VaultIndexScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
             children: [
-              Row(
-                children: [
-                  Expanded(child: Text('The vault', style: Theme.of(context).textTheme.displaySmall)),
+              PageTitle(
+                'The vault',
+                actions: [
                   IconButton.filled(
                     tooltip: 'Add to vault',
                     style: IconButton.styleFrom(backgroundColor: l.ink, foregroundColor: l.paper, minimumSize: const Size(44, 44)),
@@ -213,7 +213,7 @@ class VaultIndexScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 10),
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: MonoLabel('$total RECORDS · ENCRYPTED ON THIS DEVICE'),
@@ -258,7 +258,7 @@ class MoreScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
             children: [
-              Text('More', style: Theme.of(context).textTheme.displaySmall),
+              const PageTitle('More'),
               const SectionHead('Tools'),
               for (var i = 0; i < toolSections.length; i++)
                 LedgerRow(

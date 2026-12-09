@@ -385,7 +385,7 @@ class ApiService {
         bathrooms: 0.0,
         squareFeet: 0,
         yearBuilt: 0,
-        error: 'Add your RentCast API key in Settings → Live Valuation APIs.',
+        error: 'Add your RentCast API key in More → Security, appearance & APIs.',
       );
     }
 
@@ -481,7 +481,7 @@ class ApiService {
         success: false,
         price: 0.0,
         msrp: 0.0,
-        error: 'Add your MarketCheck API key in Settings → Live Valuation APIs.',
+        error: 'Add your MarketCheck API key in More → Security, appearance & APIs.',
       );
     }
     if (cleanedVin.length != 17) {

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../models/vault_item.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ledger.dart';
 import 'item_detail_screen.dart';
 
 class VaultScreen extends StatefulWidget {
@@ -23,7 +24,7 @@ class _VaultScreenState extends State<VaultScreen> {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$label copied to clipboard!'),
+        content: Text('$label copied'),
         duration: const Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
       ),
@@ -38,44 +39,6 @@ class _VaultScreenState extends State<VaultScreen> {
         _revealedIds.add(id);
       }
     });
-  }
-
-  IconData _getCategoryIcon(VaultCategory cat) {
-    switch (cat) {
-      case VaultCategory.login:
-        return Icons.lock_outline_rounded;
-      case VaultCategory.card:
-        return Icons.credit_card_rounded;
-      case VaultCategory.document:
-        return Icons.badge_outlined;
-      case VaultCategory.legal:
-        return Icons.gavel_rounded;
-      case VaultCategory.emergency:
-        return Icons.medical_services_outlined;
-      case VaultCategory.wifi:
-        return Icons.wifi_rounded;
-      case VaultCategory.note:
-        return Icons.note_alt_outlined;
-    }
-  }
-
-  Color _getCategoryColor(VaultCategory cat) {
-    switch (cat) {
-      case VaultCategory.login:
-        return context.ledger.ink;
-      case VaultCategory.card:
-        return context.ledger.ink;
-      case VaultCategory.document:
-        return context.ledger.ink;
-      case VaultCategory.legal:
-        return context.ledger.ink;
-      case VaultCategory.emergency:
-        return context.ledger.wax;
-      case VaultCategory.wifi:
-        return context.ledger.ochre;
-      case VaultCategory.note:
-        return context.ledger.ink;
-    }
   }
 
   List<VaultItem> _getFilteredItems() {
@@ -98,288 +61,139 @@ class _VaultScreenState extends State<VaultScreen> {
     }).toList();
   }
 
+  Future<void> _open([VaultItem? item]) async {
+    final res = await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => item == null ? ItemDetailScreen(initialCategory: _selectedCategory) : ItemDetailScreen(item: item)),
+    );
+    if (res == true) setState(() {});
+  }
+
+  Widget _filter(String label, bool on, VoidCallback onTap) {
+    final l = context.ledger;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        margin: const EdgeInsets.only(right: 20),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: on ? l.ink : Colors.transparent, width: 1.5))),
+        child: Text(label, style: TextStyle(fontSize: 14, color: on ? l.ink : l.muted, fontWeight: on ? FontWeight.w500 : FontWeight.w400)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final l = context.ledger;
+    final all = StorageService.instance.items;
     final items = _getFilteredItems();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Documents & logins'),
-        actions: [
-          IconButton(
-            icon: Icon(_onlyFavorites ? Icons.star_rounded : Icons.star_outline_rounded),
-            color: _onlyFavorites ? context.ledger.ochre : null,
-            tooltip: 'Filter favorites',
-            onPressed: () => setState(() => _onlyFavorites = !_onlyFavorites),
+    return LedgerPage(
+      title: 'Documents & logins',
+      kicker: '${all.length} RECORD${all.length == 1 ? '' : 'S'} · ENCRYPTED ON THIS DEVICE',
+      actions: [
+        IconButton(
+          icon: Icon(_onlyFavorites ? Icons.star_rounded : Icons.star_outline_rounded),
+          color: _onlyFavorites ? l.ochre : null,
+          tooltip: _onlyFavorites ? 'Show all' : 'Show starred only',
+          onPressed: () => setState(() => _onlyFavorites = !_onlyFavorites),
+        ),
+        const SizedBox(width: 4),
+        FilledButton(onPressed: _open, child: const Text('Add')),
+      ],
+      children: [
+        const SizedBox(height: 12),
+        TextField(
+          decoration: InputDecoration(
+            hintText: 'Search logins, cards, IDs, Wi-Fi',
+            prefixIcon: const Icon(Icons.search_rounded),
+            isDense: true,
+            suffixIcon: _searchQuery.isNotEmpty
+                ? IconButton(icon: const Icon(Icons.clear, size: 18), onPressed: () => setState(() => _searchQuery = ''))
+                : null,
           ),
+          onChanged: (val) => setState(() => _searchQuery = val),
+        ),
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            _filter('All', _selectedCategory == null, () => setState(() => _selectedCategory = null)),
+            for (final cat in VaultCategory.values)
+              _filter(cat.displayName, _selectedCategory == cat,
+                  () => setState(() => _selectedCategory = _selectedCategory == cat ? null : cat)),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        if (items.isEmpty)
+          EmptyNote(
+            all.isEmpty ? 'Nothing here yet. Passwords, cards, IDs and wills go here.' : 'Nothing matches.',
+            actionLabel: all.isEmpty ? 'Add the first record' : null,
+            onAction: all.isEmpty ? _open : null,
+          )
+        else
+          for (var i = 0; i < items.length; i++) _entry(items[i], first: i == 0),
+      ],
+    );
+  }
+
+  Widget _entry(VaultItem item, {bool first = false}) {
+    final l = context.ledger;
+    final isRevealed = _revealedIds.contains(item.id);
+    Widget line(String label, Widget value, List<Widget> actions) => Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Row(children: [
+            SizedBox(width: 84, child: MonoLabel(label, size: 10.5)),
+            Expanded(child: value),
+            ...actions,
+          ]),
+        );
+    IconButton small(IconData icon, String tip, VoidCallback onTap) => IconButton(
+          icon: Icon(icon, size: 16, color: l.muted),
+          visualDensity: VisualDensity.compact,
+          tooltip: tip,
+          onPressed: onTap,
+        );
+    return Entry(
+      topRule: first,
+      title: item.title,
+      meta: [
+        item.category.displayName,
+        item.assignedMember,
+        if (item.expiryDate.isNotEmpty) 'expires ${item.expiryDate}',
+      ].where((e) => e.trim().isNotEmpty).join(' · '),
+      onTap: () => _open(item),
+      menu: IconButton(
+        tooltip: item.isFavorite ? 'Unstar' : 'Star',
+        icon: Icon(item.isFavorite ? Icons.star_rounded : Icons.star_outline_rounded, color: item.isFavorite ? l.ochre : l.muted),
+        onPressed: () async {
+          await StorageService.instance.toggleFavorite(item.id);
+          setState(() {});
+        },
+      ),
+      children: [
+        if (item.username.isNotEmpty)
+          line('USERNAME', Text(item.username, style: TextStyle(fontSize: 14, color: l.ink), overflow: TextOverflow.ellipsis), [
+            small(Icons.copy_rounded, 'Copy username', () => _copy(item.username, 'Username')),
+          ]),
+        if (item.password.isNotEmpty)
+          line(
+            'PASSWORD',
+            Text(
+              isRevealed ? item.password : '••••••••••',
+              style: TextStyle(fontFamily: AppFonts.mono, fontSize: 14, color: l.ink, letterSpacing: isRevealed ? 0 : 2),
+              overflow: TextOverflow.ellipsis,
+            ),
+            [
+              small(isRevealed ? Icons.visibility_off_outlined : Icons.visibility_outlined, isRevealed ? 'Hide' : 'Show', () => _toggleReveal(item.id)),
+              small(Icons.copy_rounded, 'Copy password', () => _copy(item.password, 'Password')),
+            ],
+          ),
+        if (item.notes.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: FilledButton.tonalIcon(
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                visualDensity: VisualDensity.compact,
-              ),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Add'),
-              onPressed: () async {
-                final res = await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => ItemDetailScreen(initialCategory: _selectedCategory),
-                  ),
-                );
-                if (res == true) setState(() {});
-              },
-            ),
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(item.notes, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: l.muted)),
           ),
-        ],
-      ),
-      body: ResponsiveContent(
-        child: Column(
-        children: [
-          // Search Bar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'Search logins, cards, IDs, Wi-Fi...',
-                prefixIcon: const Icon(Icons.search_rounded),
-                filled: true,
-                isDense: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  borderSide: BorderSide.none,
-                ),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () => setState(() => _searchQuery = ''),
-                      )
-                    : null,
-              ),
-              onChanged: (val) => setState(() => _searchQuery = val),
-            ),
-          ),
-
-          // Categories Horizontal Chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                FilterChip(
-                  label: const Text('All Items'),
-                  selected: _selectedCategory == null,
-                  onSelected: (_) => setState(() => _selectedCategory = null),
-                ),
-                const SizedBox(width: 8),
-                ...VaultCategory.values.map((cat) {
-                  final isSelected = _selectedCategory == cat;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      avatar: Icon(_getCategoryIcon(cat), size: 16),
-                      label: Text(cat.displayName),
-                      selected: isSelected,
-                      onSelected: (_) => setState(() => _selectedCategory = isSelected ? null : cat),
-                    ),
-                  );
-                }),
-              ],
-            ),
-          ),
-
-          // Vault Items List
-          Expanded(
-            child: items.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.inventory_2_outlined, size: 64, color: theme.colorScheme.outline),
-                        const SizedBox(height: 12),
-                        Text(
-                          'No vault items found',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Tap the + button to add a password, card, or document',
-                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      final isRevealed = _revealedIds.contains(item.id);
-                      final catColor = _getCategoryColor(item.category);
-
-                      return Card(
-                        elevation: 1.5,
-                        margin: const EdgeInsets.only(bottom: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(6),
-                          side: BorderSide(
-                            color: theme.colorScheme.outlineVariant.withAlpha(80),
-                          ),
-                        ),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(6),
-                          onTap: () async {
-                            final res = await Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => ItemDetailScreen(item: item)),
-                            );
-                            if (res == true) setState(() {});
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Header: Icon, Title, Member Badge, Star
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: catColor.withAlpha(30),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Icon(_getCategoryIcon(item.category), color: catColor, size: 20),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            item.title,
-                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Row(
-                                            children: [
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: theme.colorScheme.secondaryContainer,
-                                                  borderRadius: BorderRadius.circular(6),
-                                                ),
-                                                child: Text(
-                                                  item.assignedMember,
-                                                  style: TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w500,
-                                                    color: theme.colorScheme.onSecondaryContainer,
-                                                  ),
-                                                ),
-                                              ),
-                                              if (item.expiryDate.isNotEmpty) ...[
-                                                const SizedBox(width: 6),
-                                                Text(
-                                                  'Exp: ${item.expiryDate}',
-                                                  style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    IconButton(
-                                      icon: Icon(
-                                        item.isFavorite ? Icons.star_rounded : Icons.star_outline_rounded,
-                                        color: item.isFavorite ? context.ledger.ochre : null,
-                                      ),
-                                      onPressed: () async {
-                                        await StorageService.instance.toggleFavorite(item.id);
-                                        setState(() {});
-                                      },
-                                    ),
-                                  ],
-                                ),
-
-                                const Divider(height: 20),
-
-                                // Fields
-                                if (item.username.isNotEmpty)
-                                  Row(
-                                    children: [
-                                      Icon(Icons.person_outline, size: 16, color: context.ledger.muted),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          item.username,
-                                          style: const TextStyle(fontSize: 14),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(Icons.copy_rounded, size: 16),
-                                        visualDensity: VisualDensity.compact,
-                                        tooltip: 'Copy username',
-                                        onPressed: () => _copy(item.username, 'Username'),
-                                      ),
-                                    ],
-                                  ),
-
-                                if (item.password.isNotEmpty)
-                                  Row(
-                                    children: [
-                                      Icon(Icons.key_rounded, size: 16, color: context.ledger.muted),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          isRevealed ? item.password : '••••••••••••',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontFamily: isRevealed ? null : 'monospace',
-                                            letterSpacing: isRevealed ? null : 2,
-                                          ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      IconButton(
-                                        icon: Icon(isRevealed ? Icons.visibility_off : Icons.visibility, size: 16),
-                                        visualDensity: VisualDensity.compact,
-                                        tooltip: isRevealed ? 'Hide' : 'Reveal',
-                                        onPressed: () => _toggleReveal(item.id),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(Icons.copy_rounded, size: 16),
-                                        visualDensity: VisualDensity.compact,
-                                        tooltip: 'Copy password',
-                                        onPressed: () => _copy(item.password, 'Password'),
-                                      ),
-                                    ],
-                                  ),
-
-                                if (item.notes.isNotEmpty) ...[
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    item.notes,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-      ),
+      ],
     );
   }
 }

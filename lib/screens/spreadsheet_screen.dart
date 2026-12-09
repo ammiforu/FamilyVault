@@ -47,7 +47,7 @@ class _SpreadsheetScreenState extends State<SpreadsheetScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Export Spreadsheet (CSV)'),
+        title: const Text('Export as CSV'),
         content: SizedBox(
           width: double.maxFinite,
           child: Column(
@@ -89,7 +89,7 @@ class _SpreadsheetScreenState extends State<SpreadsheetScreen> {
               Navigator.of(ctx).pop();
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('CSV copied! You can paste it directly into Google Sheets.'),
+                  content: Text('CSV copied. Paste it straight into Google Sheets.'),
                   behavior: SnackBarBehavior.floating,
                 ),
               );
@@ -213,7 +213,7 @@ class _SpreadsheetScreenState extends State<SpreadsheetScreen> {
                   );
                 }
               },
-              child: const Text('Import Rows'),
+              child: const Text('Import rows'),
             ),
           ],
         ),
@@ -266,7 +266,7 @@ class _SpreadsheetScreenState extends State<SpreadsheetScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Spreadsheet View'),
+        title: const Text('Import from a sheet'),
         actions: [
           IconButton(
             icon: const Icon(Icons.file_upload_outlined),
@@ -316,7 +316,7 @@ class _SpreadsheetScreenState extends State<SpreadsheetScreen> {
                   itemBuilder: (ctx) => [
                     const PopupMenuItem(
                       value: null,
-                      child: Text('All Categories'),
+                      child: Text('All kinds'),
                     ),
                     ...VaultCategory.values.map(
                       (c) => PopupMenuItem(
@@ -365,7 +365,7 @@ class _SpreadsheetScreenState extends State<SpreadsheetScreen> {
                         const SizedBox(height: 8),
                         TextButton.icon(
                           icon: const Icon(Icons.add),
-                          label: const Text('Add Row'),
+                          label: const Text('Add row'),
                           onPressed: () async {
                             final res = await Navigator.of(context).push(
                               MaterialPageRoute(builder: (_) => const ItemDetailScreen()),

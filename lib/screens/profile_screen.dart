@@ -26,13 +26,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full Name (e.g. Robert, Sarah, Emma)')),
+            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Name')),
             const SizedBox(height: 8),
             TextField(controller: roleCtrl, decoration: const InputDecoration(labelText: 'Role (Parent, Child, Grandparent, Spouse)')),
             const SizedBox(height: 8),
-            TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Email Address')),
+            TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Email')),
             const SizedBox(height: 8),
-            TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Phone Number')),
+            TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Phone')),
           ],
         ),
         actions: [
@@ -97,7 +97,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Family Access & Sharing', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                      const Text('Profiles on this device', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                       const SizedBox(height: 2),
                       Text(
                         'Switch profiles to view assets assigned to you or shared with the whole family.',
@@ -117,7 +117,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text('Members (${members.length})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               FilledButton.tonalIcon(
                 icon: const Icon(Icons.person_add_rounded, size: 18),
-                label: const Text('Add Member'),
+                label: const Text('Add a profile'),
                 onPressed: () => _showAddMemberDialog(),
               ),
             ],

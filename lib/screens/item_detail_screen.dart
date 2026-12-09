@@ -119,7 +119,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Vault Entry?'),
+        title: const Text('Delete this record?'),
         content: Text('Are you sure you want to delete "${widget.item!.title}"? This cannot be undone.'),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
@@ -200,8 +200,8 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
             TextFormField(
               controller: _titleController,
               decoration: const InputDecoration(
-                labelText: 'Title / Service Name *',
-                hintText: 'e.g. Netflix, Chase Bank, Home Wi-Fi, Passport',
+                labelText: 'Name',
+                hintText: 'e.g. Netflix, Chase, home Wi-Fi, passport',
                 prefixIcon: Icon(Icons.title_rounded),
                 border: OutlineInputBorder(),
               ),
@@ -213,8 +213,8 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
             TextFormField(
               controller: _assignedMemberController,
               decoration: const InputDecoration(
-                labelText: 'Assigned Family Member',
-                hintText: 'e.g. Entire Family, Dad, Mom, Emma',
+                labelText: 'Whose it is',
+                hintText: 'e.g. whole family, Dad, Mum',
                 prefixIcon: Icon(Icons.people_alt_outlined),
                 border: OutlineInputBorder(),
               ),
@@ -285,7 +285,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
             TextFormField(
               controller: _expiryDateController,
               decoration: const InputDecoration(
-                labelText: 'Expiry / Renewal Date (Optional)',
+                labelText: 'Expiry or renewal date (optional)',
                 hintText: 'MM/YYYY or YYYY-MM-DD',
                 prefixIcon: Icon(Icons.event_outlined),
                 border: OutlineInputBorder(),
@@ -298,7 +298,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
               controller: _notesController,
               maxLines: 4,
               decoration: const InputDecoration(
-                labelText: 'Notes & Extra Details',
+                labelText: 'Notes',
                 hintText: 'Security questions, account numbers, PIN codes, blood type, etc.',
                 prefixIcon: Icon(Icons.notes_rounded),
                 border: OutlineInputBorder(),
