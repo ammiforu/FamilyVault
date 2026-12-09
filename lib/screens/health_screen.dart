@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../models/health_record.dart';
@@ -21,7 +22,7 @@ class HealthScreen extends StatefulWidget {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => Padding(
           padding: EdgeInsets.only(
@@ -38,14 +39,14 @@ class HealthScreen extends StatefulWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(isEdit ? 'Edit Health Record' : 'Add Family Health Record', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+                    Text(isEdit ? 'Edit Health Record' : 'Add Family Health Record', style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 24)),
                     IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(ctx).pop(false)),
                   ],
                 ),
                 const SizedBox(height: 8),
                 TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Family Member Name *', border: OutlineInputBorder())),
                 const SizedBox(height: 10),
-                const Text('Blood Group', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                Text('Blood Group', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.ledger.muted)),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
@@ -120,13 +121,7 @@ class _HealthScreenState extends State<HealthScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.favorite_rounded, color: Colors.pinkAccent, size: 24),
-            SizedBox(width: 8),
-            Text('Family Health & Vaccines'),
-          ],
-        ),
+        title: const Text('Health'),
       ),
       body: records.isEmpty
           ? const Center(child: Text('No health records added yet.'))
@@ -146,8 +141,8 @@ class _HealthScreenState extends State<HealthScreen> {
                         Row(
                           children: [
                             CircleAvatar(
-                              backgroundColor: Colors.redAccent.withAlpha(35),
-                              child: Text(r.bloodGroup.isEmpty ? '?' : r.bloodGroup, style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                              backgroundColor: context.ledger.wax.withAlpha(35),
+                              child: Text(r.bloodGroup.isEmpty ? '?' : r.bloodGroup, style: TextStyle(color: context.ledger.wax, fontWeight: FontWeight.bold)),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -164,7 +159,7 @@ class _HealthScreenState extends State<HealthScreen> {
                               },
                               itemBuilder: (_) => [
                                 const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                                const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: Colors.red))),
+                                PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: context.ledger.wax))),
                               ],
                             ),
                           ],
@@ -174,8 +169,8 @@ class _HealthScreenState extends State<HealthScreen> {
                           Container(
                             margin: const EdgeInsets.only(bottom: 8),
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(color: Colors.red.withAlpha(25), borderRadius: BorderRadius.circular(8)),
-                            child: Text('⚠️ Allergies: ${r.allergies}', style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 12)),
+                            decoration: BoxDecoration(color: context.ledger.wax.withAlpha(25), borderRadius: BorderRadius.circular(8)),
+                            child: Text('⚠️ Allergies: ${r.allergies}', style: TextStyle(color: context.ledger.wax, fontWeight: FontWeight.bold, fontSize: 12)),
                           ),
                         Text('💊 Medications: ${r.medications}', style: const TextStyle(fontSize: 13)),
                         if (r.immunizations.isNotEmpty) ...[
@@ -189,7 +184,7 @@ class _HealthScreenState extends State<HealthScreen> {
                               Expanded(child: Text('🩺 Doctor: ${r.primaryDoctor}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
                               if (r.doctorPhone.isNotEmpty)
                                 IconButton(
-                                  icon: const Icon(Icons.phone_rounded, color: Colors.green, size: 20),
+                                  icon: Icon(Icons.phone_rounded, color: context.ledger.moss, size: 20),
                                   onPressed: () => launchUrl(Uri.parse('tel:${r.doctorPhone}')),
                                 ),
                             ],

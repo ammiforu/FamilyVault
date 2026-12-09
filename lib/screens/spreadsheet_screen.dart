@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import '../models/vault_item.dart';
 import '../services/api_service.dart';
@@ -46,13 +47,7 @@ class _SpreadsheetScreenState extends State<SpreadsheetScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.table_view_rounded, color: Colors.green),
-            SizedBox(width: 8),
-            Text('Export Spreadsheet (CSV)'),
-          ],
-        ),
+        title: const Text('Export Spreadsheet (CSV)'),
         content: SizedBox(
           width: double.maxFinite,
           child: Column(
@@ -115,13 +110,7 @@ class _SpreadsheetScreenState extends State<SpreadsheetScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Row(
-            children: [
-              Icon(Icons.table_chart_rounded, color: Colors.green),
-              SizedBox(width: 8),
-              Expanded(child: Text('Import from Google Sheets')),
-            ],
-          ),
+          title: const Text('Import from Google Sheets'),
           content: SizedBox(
             width: double.maxFinite,
             child: SingleChildScrollView(
@@ -178,7 +167,7 @@ class _SpreadsheetScreenState extends State<SpreadsheetScreen> {
                   ),
                   if (statusError.isNotEmpty) ...[
                     const SizedBox(height: 6),
-                    Text(statusError, style: const TextStyle(color: Colors.redAccent, fontSize: 11)),
+                    Text(statusError, style: TextStyle(color: context.ledger.wax, fontSize: 11)),
                   ],
                   const SizedBox(height: 14),
                   const Text(
@@ -218,7 +207,7 @@ class _SpreadsheetScreenState extends State<SpreadsheetScreen> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text('✓ Imported $count rows across your FamilyVault modules!'),
-                      backgroundColor: Colors.green,
+                      backgroundColor: context.ledger.moss,
                       behavior: SnackBarBehavior.floating,
                     ),
                   );
@@ -277,13 +266,7 @@ class _SpreadsheetScreenState extends State<SpreadsheetScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.grid_on_rounded, size: 22),
-            SizedBox(width: 8),
-            Text('Spreadsheet View'),
-          ],
-        ),
+        title: const Text('Spreadsheet View'),
         actions: [
           IconButton(
             icon: const Icon(Icons.file_upload_outlined),
@@ -311,7 +294,7 @@ class _SpreadsheetScreenState extends State<SpreadsheetScreen> {
                       prefixIcon: const Icon(Icons.search_rounded, size: 20),
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
                       suffixIcon: _searchQuery.isNotEmpty
                           ? IconButton(
                               icon: const Icon(Icons.clear, size: 18),
@@ -464,7 +447,7 @@ class _SpreadsheetScreenState extends State<SpreadsheetScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     if (item.isFavorite)
-                                      const Icon(Icons.star_rounded, size: 16, color: Colors.amber),
+                                      Icon(Icons.star_rounded, size: 16, color: context.ledger.ochre),
                                     if (item.isFavorite) const SizedBox(width: 4),
                                     Text(
                                       item.title,

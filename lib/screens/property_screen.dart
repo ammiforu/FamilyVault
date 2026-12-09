@@ -54,7 +54,7 @@ class PropertyScreen extends StatefulWidget {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           Future<void> fetchLivePropertyValue() async {
@@ -91,7 +91,7 @@ class PropertyScreen extends StatefulWidget {
                   ScaffoldMessenger.of(ctx).showSnackBar(
                     SnackBar(
                       content: Text('✓ Live RentCast AVM: \$${res.price.toStringAsFixed(0)}'),
-                      backgroundColor: Colors.green,
+                      backgroundColor: context.ledger.moss,
                       behavior: SnackBarBehavior.floating,
                     ),
                   );
@@ -163,7 +163,7 @@ class PropertyScreen extends StatefulWidget {
                     children: [
                       Text(
                         isEdit ? 'Edit Property' : 'Pin Address / Property',
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
+                        style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 24),
                       ),
                       IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(ctx).pop(false)),
                     ],
@@ -223,11 +223,11 @@ class PropertyScreen extends StatefulWidget {
                   ),
 
                   if (noResultsFound)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 6),
                       child: Text(
                         'No exact match found—try including your city/zip, or tap directly on the map below to drop a pin!',
-                        style: TextStyle(fontSize: 11, color: Colors.amber),
+                        style: TextStyle(fontSize: 11, color: context.ledger.ochre),
                       ),
                     ),
 
@@ -237,14 +237,14 @@ class PropertyScreen extends StatefulWidget {
                       margin: const EdgeInsets.only(top: 6),
                       decoration: BoxDecoration(
                         color: Theme.of(ctx).colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(6),
                         border: Border.all(color: Theme.of(ctx).colorScheme.primary.withAlpha(110)),
                       ),
                       child: Column(
                         children: suggestions.map((s) {
                           return ListTile(
                             dense: true,
-                            leading: const Icon(Icons.location_on_rounded, color: Colors.redAccent, size: 20),
+                            leading: Icon(Icons.location_on_rounded, color: context.ledger.wax, size: 20),
                             title: Text(s.displayName, style: const TextStyle(fontSize: 13)),
                             onTap: () async {
                               setModalState(() {
@@ -283,17 +283,17 @@ class PropertyScreen extends StatefulWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Tap anywhere on map to drop pin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey)),
+                      Text('Tap anywhere on map to drop pin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.ledger.muted)),
                       if (hasPickedLocation)
                         Text(
                           '✓ Pinned (${selectedLat!.toStringAsFixed(4)}, ${selectedLng!.toStringAsFixed(4)})',
-                          style: const TextStyle(fontSize: 11, color: Colors.green, fontWeight: FontWeight.bold),
+                          style: TextStyle(fontSize: 11, color: context.ledger.moss, fontWeight: FontWeight.bold),
                         ),
                     ],
                   ),
                   const SizedBox(height: 6),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(6),
                     child: SizedBox(
                       height: 185,
                       child: FlutterMap(
@@ -336,7 +336,7 @@ class PropertyScreen extends StatefulWidget {
                                   point: LatLng(selectedLat!, selectedLng!),
                                   width: 40,
                                   height: 40,
-                                  child: const Icon(Icons.location_pin, color: Colors.red, size: 40),
+                                  child: Icon(Icons.location_pin, color: context.ledger.wax, size: 40),
                                 ),
                               ],
                             ),
@@ -477,7 +477,7 @@ class PropertyScreen extends StatefulWidget {
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                       ),
                       icon: const Icon(Icons.pin_drop_rounded),
                       label: Text(isEdit ? 'Save Changes' : 'Save & Pin Property', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -583,7 +583,7 @@ class _PropertyScreenState extends State<PropertyScreen> {
                 ? '✓ Synced live values for $updatedCount propert${updatedCount == 1 ? 'y' : 'ies'}!'
                 : 'Could not update property values. Check addresses or API key.',
           ),
-          backgroundColor: updatedCount > 0 ? Colors.green : Colors.redAccent,
+          backgroundColor: updatedCount > 0 ? context.ledger.moss : context.ledger.wax,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -634,13 +634,7 @@ class _PropertyScreenState extends State<PropertyScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.map_rounded, color: Colors.deepPurpleAccent, size: 24),
-            SizedBox(width: 8),
-            Text('Properties & Map'),
-          ],
-        ),
+        title: const Text('Homes & land'),
         actions: [
           IconButton(
             icon: _isSyncingValues
@@ -662,7 +656,7 @@ class _PropertyScreenState extends State<PropertyScreen> {
         children: [
           if (_showMap) ...[
             ClipRRect(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(6),
               child: SizedBox(
                 height: 230,
                 child: Stack(
@@ -693,9 +687,9 @@ class _PropertyScreenState extends State<PropertyScreen> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF1E293B),
+                                        color: context.ledger.ink,
                                         borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: Colors.deepPurpleAccent),
+                                        border: Border.all(color: context.ledger.ink),
                                       ),
                                       child: Text(
                                         p.title,
@@ -704,7 +698,7 @@ class _PropertyScreenState extends State<PropertyScreen> {
                                         style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
                                       ),
                                     ),
-                                    const Icon(Icons.location_pin, color: Colors.redAccent, size: 32),
+                                    Icon(Icons.location_pin, color: context.ledger.wax, size: 32),
                                   ],
                                 ),
                               ),
@@ -720,7 +714,7 @@ class _PropertyScreenState extends State<PropertyScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: Colors.black.withAlpha(170),
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           '${pinnedProperties.length} Pinned on Map',
@@ -738,16 +732,16 @@ class _PropertyScreenState extends State<PropertyScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.deepPurple.withAlpha(25),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.deepPurple.withAlpha(80)),
+              color: context.ledger.ink.withAlpha(25),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: context.ledger.ink.withAlpha(80)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 Column(
                   children: [
-                    const Text('Total Real Estate', style: TextStyle(fontSize: 12, color: Colors.deepPurpleAccent, fontWeight: FontWeight.w600)),
+                    Text('Total Real Estate', style: TextStyle(fontSize: 12, color: context.ledger.ink, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
                     Text(currencyFormat.format(totalRealEstateValue), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                   ],
@@ -755,9 +749,9 @@ class _PropertyScreenState extends State<PropertyScreen> {
                 Container(width: 1, height: 30, color: theme.colorScheme.outlineVariant),
                 Column(
                   children: [
-                    const Text('Home Equity', style: TextStyle(fontSize: 12, color: Colors.green, fontWeight: FontWeight.w600)),
+                    Text('Home Equity', style: TextStyle(fontSize: 12, color: context.ledger.moss, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 2),
-                    Text(currencyFormat.format(totalEquity), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.green)),
+                    Text(currencyFormat.format(totalEquity), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: context.ledger.moss)),
                   ],
                 ),
               ],
@@ -787,7 +781,7 @@ class _PropertyScreenState extends State<PropertyScreen> {
                 child: Center(
                   child: Column(
                     children: [
-                      const Icon(Icons.roofing_outlined, size: 48, color: Colors.grey),
+                      Icon(Icons.roofing_outlined, size: 48, color: context.ledger.muted),
                       const SizedBox(height: 8),
                       const Text('No properties or land recorded yet.'),
                       const SizedBox(height: 8),
@@ -816,10 +810,10 @@ class _PropertyScreenState extends State<PropertyScreen> {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: Colors.deepPurple.withAlpha(25),
-                              borderRadius: BorderRadius.circular(12),
+                              color: context.ledger.ink.withAlpha(25),
+                              borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Icon(Icons.home_rounded, color: Colors.deepPurpleAccent, size: 24),
+                            child: Icon(Icons.home_rounded, color: context.ledger.ink, size: 24),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -850,7 +844,7 @@ class _PropertyScreenState extends State<PropertyScreen> {
                             },
                             itemBuilder: (ctx) => [
                               const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                              const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: Colors.red))),
+                              PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: context.ledger.wax))),
                             ],
                           ),
                         ],
@@ -861,11 +855,11 @@ class _PropertyScreenState extends State<PropertyScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
                           color: theme.colorScheme.surfaceContainerHighest.withAlpha(120),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.pin_drop_rounded, color: Colors.redAccent, size: 22),
+                            Icon(Icons.pin_drop_rounded, color: context.ledger.wax, size: 22),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Column(
@@ -878,7 +872,7 @@ class _PropertyScreenState extends State<PropertyScreen> {
                                   if (p.latitude != null && p.longitude != null)
                                     Text(
                                       'Pinned: ${p.latitude!.toStringAsFixed(4)}, ${p.longitude!.toStringAsFixed(4)}',
-                                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 10, color: Colors.green),
+                                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 10, color: context.ledger.moss),
                                     ),
                                 ],
                               ),
@@ -908,22 +902,22 @@ class _PropertyScreenState extends State<PropertyScreen> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Est. Value', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                              Text('Est. Value', style: TextStyle(fontSize: 11, color: context.ledger.muted)),
                               Text(currencyFormat.format(p.estimatedMarketValue), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                             ],
                           ),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Mortgage Debt', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                              Text(currencyFormat.format(p.mortgageRemaining), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.redAccent)),
+                              Text('Mortgage Debt', style: TextStyle(fontSize: 11, color: context.ledger.muted)),
+                              Text(currencyFormat.format(p.mortgageRemaining), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: context.ledger.wax)),
                             ],
                           ),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              const Text('Home Equity', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                              Text(currencyFormat.format(p.equity), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.green)),
+                              Text('Home Equity', style: TextStyle(fontSize: 11, color: context.ledger.muted)),
+                              Text(currencyFormat.format(p.equity), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: context.ledger.moss)),
                             ],
                           ),
                         ],

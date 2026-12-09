@@ -168,7 +168,6 @@ class _LockScreenState extends State<LockScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isWide = MediaQuery.of(context).size.width >= 600;
 
     final (title, subtitle) = switch (_step) {
       _Step.loading => ('FamilyVault', ''),
@@ -176,7 +175,7 @@ class _LockScreenState extends State<LockScreen> {
           'Create a vault passphrase',
           'Your passphrase encrypts everything in this vault. It cannot be recovered if you forget it, so write it down somewhere safe.'
         ),
-      _Step.unlock => ('FamilyVault', 'Enter your passphrase to unlock your encrypted vault'),
+      _Step.unlock => ('Welcome back.', 'Everything inside is encrypted on this device. Enter your passphrase to open it.'),
       _Step.legacyPin => (
           'Security upgrade',
           'Enter your old PIN one last time. You will then choose a stronger passphrase.'
@@ -190,39 +189,29 @@ class _LockScreenState extends State<LockScreen> {
     final isPin = _step == _Step.legacyPin;
     final blocked = _blockedUntil != null;
 
+    final l = context.ledger;
     final content = Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          padding: const EdgeInsets.all(16),
+          width: 56,
+          height: 56,
+          alignment: Alignment.center,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [AppTheme.forestPrimary, AppTheme.emeraldAccent],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.emeraldAccent.withAlpha(45),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            shape: BoxShape.circle,
+            color: l.wax,
+            border: Border.all(color: Color.alphaBlend(Colors.black.withAlpha(30), l.wax), width: 3),
           ),
-          child: const Icon(Icons.shield_rounded, size: 36, color: Colors.white),
+          child: const Text('F',
+              style: TextStyle(fontFamily: AppFonts.serif, fontStyle: FontStyle.italic, fontSize: 26, height: 1, color: Color(0xFFF4EFE6))),
         ),
-        const SizedBox(height: 20),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.5),
-        ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 28),
+        Text(title, style: theme.textTheme.displaySmall),
+        const SizedBox(height: 10),
         Text(
           subtitle,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.bodyLarge?.copyWith(color: l.muted),
         ),
         const SizedBox(height: 24),
         if (_step == _Step.loading)
@@ -240,7 +229,6 @@ class _LockScreenState extends State<LockScreen> {
             onSubmitted: (_) => isNew ? null : _submit(),
             decoration: InputDecoration(
               labelText: isPin ? 'Old PIN' : (isNew ? 'New passphrase' : 'Passphrase'),
-              border: const OutlineInputBorder(),
               suffixIcon: IconButton(
                 icon: Icon(_obscure ? Icons.visibility_rounded : Icons.visibility_off_rounded),
                 onPressed: () => setState(() => _obscure = !_obscure),
@@ -257,7 +245,7 @@ class _LockScreenState extends State<LockScreen> {
               keyboardType: TextInputType.visiblePassword,
               autofillHints: const [AutofillHints.newPassword],
               onSubmitted: (_) => _submit(),
-              decoration: const InputDecoration(labelText: 'Confirm passphrase', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: 'Confirm passphrase'),
             ),
           ],
           if (_error.isNotEmpty || blocked) ...[
@@ -272,7 +260,6 @@ class _LockScreenState extends State<LockScreen> {
                 blocked
                     ? 'Too many wrong attempts. Try again in ${_formatWait(_blockedUntil!.difference(DateTime.now()))}.'
                     : _error,
-                textAlign: TextAlign.center,
                 style: TextStyle(color: theme.colorScheme.error, fontWeight: FontWeight.w600, fontSize: 13),
               ),
             ),
@@ -281,18 +268,17 @@ class _LockScreenState extends State<LockScreen> {
           SizedBox(
             width: double.infinity,
             height: 48,
-            child: FilledButton.icon(
+            child: FilledButton(
               key: const Key('submitButton'),
               onPressed: _busy || blocked ? null : _submit,
-              icon: _busy
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Icon(isNew ? Icons.lock_rounded : Icons.lock_open_rounded),
-              label: Text(switch (_step) {
-                _Step.create => 'Create encrypted vault',
-                _Step.legacyUpgrade => 'Upgrade encryption',
-                _Step.legacyPin => 'Continue',
-                _ => 'Unlock',
-              }),
+              child: _busy
+                  ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: l.paper))
+                  : Text(switch (_step) {
+                      _Step.create => 'Create encrypted vault',
+                      _Step.legacyUpgrade => 'Upgrade encryption',
+                      _Step.legacyPin => 'Continue',
+                      _ => 'Open the vault',
+                    }),
             ),
           ),
         ],
@@ -305,15 +291,8 @@ class _LockScreenState extends State<LockScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 380),
-              child: isWide
-                  ? Card(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 32),
-                        child: AutofillGroup(child: content),
-                      ),
-                    )
-                  : AutofillGroup(child: content),
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: AutofillGroup(child: content),
             ),
           ),
         ),

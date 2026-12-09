@@ -71,6 +71,32 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Bundled so the app never fetches fonts at runtime (SIL OFL, see assets/fonts).
+  fonts:
+    - family: Newsreader
+      fonts:
+        - asset: assets/fonts/Newsreader-400.ttf
+        - asset: assets/fonts/Newsreader-500.ttf
+          weight: 500
+        - asset: assets/fonts/Newsreader-400-Italic.ttf
+          style: italic
+    - family: IBMPlexSans
+      fonts:
+        - asset: assets/fonts/IBMPlexSans-400.ttf
+        - asset: assets/fonts/IBMPlexSans-500.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSans-600.ttf
+          weight: 600
+    - family: IBMPlexMono
+      fonts:
+        - asset: assets/fonts/IBMPlexMono-400.ttf
+        - asset: assets/fonts/IBMPlexMono-500.ttf
+          weight: 500
+    - family: Caveat
+      fonts:
+        - asset: assets/fonts/Caveat-500.ttf
+          weight: 500
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

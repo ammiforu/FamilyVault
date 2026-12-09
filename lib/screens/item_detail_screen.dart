@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 import '../models/vault_item.dart';
@@ -149,7 +150,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         actions: [
           IconButton(
             icon: Icon(_isFavorite ? Icons.star_rounded : Icons.star_outline_rounded),
-            color: _isFavorite ? Colors.amber : null,
+            color: _isFavorite ? context.ledger.ochre : null,
             onPressed: () => setState(() => _isFavorite = !_isFavorite),
           ),
           if (!isNew)

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -60,7 +61,7 @@ class InsuranceScreen extends StatefulWidget {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => DraggableScrollableSheet(
           expand: false,
@@ -82,7 +83,7 @@ class InsuranceScreen extends StatefulWidget {
                   children: [
                     Text(
                       isEdit ? 'Edit Policy / LIC' : 'Add Insurance / LIC / Claim',
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
+                      style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 24),
                     ),
                     IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(ctx).pop(false)),
                   ],
@@ -104,7 +105,7 @@ class InsuranceScreen extends StatefulWidget {
                 const SizedBox(height: 12),
 
                 // POPULAR PROVIDERS CHIPS
-                const Text('Provider (Tap or Type)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                Text('Provider (Tap or Type)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: context.ledger.muted)),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
@@ -204,7 +205,7 @@ class InsuranceScreen extends StatefulWidget {
 
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.event_available_rounded, color: Colors.amber),
+                  leading: Icon(Icons.event_available_rounded, color: context.ledger.ochre),
                   title: Text(nextDue != null ? 'Next Premium Due: ${DateFormat.yMMMd().format(nextDue!)}' : 'Set Next Premium Due Date'),
                   trailing: TextButton(
                     onPressed: () async {
@@ -297,7 +298,7 @@ class InsuranceScreen extends StatefulWidget {
                     const SizedBox(height: 8),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.event, color: Colors.green),
+                      leading: Icon(Icons.event, color: context.ledger.moss),
                       title: Text(maturityDate != null ? 'Maturity/Expiry: ${DateFormat.yMMMd().format(maturityDate!)}' : 'Set Maturity / Expiry Date'),
                       trailing: TextButton(
                         onPressed: () async {
@@ -327,7 +328,7 @@ class InsuranceScreen extends StatefulWidget {
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                     ),
                     icon: const Icon(Icons.verified_user_rounded),
                     label: Text(isEdit ? 'Save Policy' : 'Save Insurance Policy', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -409,13 +410,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.health_and_safety_rounded, color: Colors.indigoAccent, size: 24),
-            SizedBox(width: 8),
-            Text('Insurance, LIC & Claims'),
-          ],
-        ),
+        title: const Text('Policies'),
       ),
       body: Column(
         children: [
@@ -424,23 +419,23 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.indigo.withAlpha(25),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.indigoAccent.withAlpha(80)),
+                color: context.ledger.ink.withAlpha(25),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: context.ledger.ink.withAlpha(80)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   Column(
                     children: [
-                      const Text('Total Coverage', style: TextStyle(fontSize: 12, color: Colors.indigoAccent, fontWeight: FontWeight.w600)),
+                      Text('Total Coverage', style: TextStyle(fontSize: 12, color: context.ledger.ink, fontWeight: FontWeight.w600)),
                       Text(currencyFormat.format(totalCoverage), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                     ],
                   ),
                   Container(width: 1, height: 30, color: theme.colorScheme.outlineVariant),
                   Column(
                     children: [
-                      const Text('Policies / Claims', style: TextStyle(fontSize: 12, color: Colors.amber, fontWeight: FontWeight.w600)),
+                      Text('Policies / Claims', style: TextStyle(fontSize: 12, color: context.ledger.ochre, fontWeight: FontWeight.w600)),
                       Text('${allPolicies.length} Policies • $activeClaims Claims', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                     ],
                   ),
@@ -487,7 +482,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.verified_user_outlined, size: 64, color: Colors.grey),
+                        Icon(Icons.verified_user_outlined, size: 64, color: context.ledger.muted),
                         const SizedBox(height: 8),
                         const Text('No policies or claims found.'),
                         TextButton(
@@ -517,10 +512,10 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
                                   Container(
                                     padding: const EdgeInsets.all(10),
                                     decoration: BoxDecoration(
-                                      color: Colors.indigo.withAlpha(30),
-                                      borderRadius: BorderRadius.circular(12),
+                                      color: context.ledger.ink.withAlpha(30),
+                                      borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: const Icon(Icons.policy_rounded, color: Colors.indigoAccent),
+                                    child: Icon(Icons.policy_rounded, color: context.ledger.ink),
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
@@ -535,13 +530,13 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(
-                                      color: (hasClaim ? Colors.amber : Colors.green).withAlpha(30),
+                                      color: (hasClaim ? context.ledger.ochre : context.ledger.moss).withAlpha(30),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Text(
                                       p.claimStatus,
                                       style: TextStyle(
-                                        color: hasClaim ? Colors.amber : Colors.green,
+                                        color: hasClaim ? context.ledger.ochre : context.ledger.moss,
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
                                       ),
@@ -558,7 +553,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
                                     },
                                     itemBuilder: (_) => [
                                       const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                                      const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: Colors.red))),
+                                      PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: context.ledger.wax))),
                                     ],
                                   ),
                                 ],
@@ -571,7 +566,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Text('Policy #', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                                      Text('Policy #', style: TextStyle(fontSize: 11, color: context.ledger.muted)),
                                       GestureDetector(
                                         onTap: () => _copy(p.policyNumber, 'Policy Number'),
                                         child: Text('${p.policyNumber} 📋', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
@@ -581,14 +576,14 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Text('Coverage', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                                      Text(currencyFormat.format(p.coverageAmount), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.green)),
+                                      Text('Coverage', style: TextStyle(fontSize: 11, color: context.ledger.muted)),
+                                      Text(currencyFormat.format(p.coverageAmount), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: context.ledger.moss)),
                                     ],
                                   ),
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
-                                      Text('Premium (${p.premiumFrequency})', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                                      Text('Premium (${p.premiumFrequency})', style: TextStyle(fontSize: 11, color: context.ledger.muted)),
                                       Text(currencyFormat.format(p.premiumAmount), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                                     ],
                                   ),
@@ -609,7 +604,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.support_agent_rounded, size: 18, color: Colors.blueAccent),
+                                      Icon(Icons.support_agent_rounded, size: 18, color: context.ledger.ink),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
@@ -619,7 +614,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
                                       ),
                                       if (p.agentPhone.isNotEmpty)
                                         IconButton(
-                                          icon: const Icon(Icons.phone_rounded, size: 18, color: Colors.green),
+                                          icon: Icon(Icons.phone_rounded, size: 18, color: context.ledger.moss),
                                           visualDensity: VisualDensity.compact,
                                           onPressed: () => launchUrl(Uri.parse('tel:${p.agentPhone}')),
                                         ),
@@ -631,7 +626,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
                               if (p.claimReferenceNumber.isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 6),
-                                  child: Text('Claim Ref: ${p.claimReferenceNumber}', style: const TextStyle(fontSize: 12, color: Colors.amber, fontWeight: FontWeight.bold)),
+                                  child: Text('Claim Ref: ${p.claimReferenceNumber}', style: TextStyle(fontSize: 12, color: context.ledger.ochre, fontWeight: FontWeight.bold)),
                                 ),
 
                               if (p.policyDocPath.isNotEmpty || p.claimDocPath.isNotEmpty) ...[

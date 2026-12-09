@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import '../models/vault_item.dart';
 import '../services/storage_service.dart';
@@ -32,13 +33,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.medical_services_rounded, color: Colors.red, size: 22),
-            SizedBox(width: 8),
-            Text('Emergency & ICE Hub'),
-          ],
-        ),
+        title: const Text('Emergency card'),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -47,21 +42,21 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.red.withAlpha(20),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.red.withAlpha(80)),
+              color: context.ledger.wax.withAlpha(20),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: context.ledger.wax.withAlpha(80)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.info_outline_rounded, color: Colors.red, size: 28),
+                Icon(Icons.info_outline_rounded, color: context.ledger.wax, size: 28),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'In Case of Emergency (ICE)',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red, fontSize: 16),
+                        style: TextStyle(fontWeight: FontWeight.bold, color: context.ledger.wax, fontSize: 16),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -79,7 +74,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
           // Quick 911 / Emergency Info Card
           Card(
             color: theme.colorScheme.surfaceContainerHighest,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             child: const Padding(
               padding: EdgeInsets.all(16),
               child: Row(
@@ -106,7 +101,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 child: Center(
                   child: Column(
                     children: [
-                      const Icon(Icons.contact_phone_outlined, size: 48, color: Colors.grey),
+                      Icon(Icons.contact_phone_outlined, size: 48, color: context.ledger.muted),
                       const SizedBox(height: 12),
                       const Text('No emergency contacts added yet.'),
                       const SizedBox(height: 8),
@@ -132,8 +127,8 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
               return Card(
                 margin: const EdgeInsets.only(bottom: 12),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: Colors.redAccent, width: 1),
+                  borderRadius: BorderRadius.circular(6),
+                  side: BorderSide(color: context.ledger.wax, width: 1),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -145,10 +140,10 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: Colors.red.withAlpha(30),
+                              color: context.ledger.wax.withAlpha(30),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Icon(Icons.health_and_safety_rounded, color: Colors.red, size: 20),
+                            child: Icon(Icons.health_and_safety_rounded, color: context.ledger.wax, size: 20),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -182,7 +177,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                         ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.phone_rounded, color: Colors.green),
+                          leading: Icon(Icons.phone_rounded, color: context.ledger.moss),
                           title: Text(item.username),
                           subtitle: const Text('Primary Contact'),
                           trailing: IconButton(
@@ -194,7 +189,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                         ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.phone_iphone_rounded, color: Colors.blue),
+                          leading: Icon(Icons.phone_iphone_rounded, color: context.ledger.ink),
                           title: Text(item.password),
                           subtitle: const Text('Secondary / Alternative Phone'),
                           trailing: IconButton(
@@ -225,7 +220,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: Colors.red,
+        backgroundColor: context.ledger.wax,
         foregroundColor: Colors.white,
         onPressed: () async {
           final res = await Navigator.of(context).push(
@@ -253,10 +248,10 @@ class _EmergencyAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Icon(icon, color: Colors.red, size: 28),
+        Icon(icon, color: context.ledger.wax, size: 28),
         const SizedBox(height: 4),
         Text(number, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        Text(label, style: TextStyle(fontSize: 11, color: context.ledger.muted)),
       ],
     );
   }
