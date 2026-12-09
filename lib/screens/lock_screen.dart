@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../services/biometric_unlock.dart';
+import '../services/reminders.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import 'main_navigation_screen.dart';
@@ -53,6 +55,19 @@ class _LockScreenState extends State<LockScreen> {
       };
     });
     _setBlocked(blocked);
+    if (_step == _Step.unlock && BiometricUnlock.instance.value) _tryFingerprint();
+  }
+
+  Future<void> _tryFingerprint() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = '';
+    });
+    final ok = await BiometricUnlock.instance.unlock();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) _openVault();
   }
 
   @override
@@ -87,6 +102,7 @@ class _LockScreenState extends State<LockScreen> {
   }
 
   void _openVault() {
+    Reminders.instance.scheduleSoon();
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => MainNavigationScreen(
@@ -281,6 +297,19 @@ class _LockScreenState extends State<LockScreen> {
                     }),
             ),
           ),
+          if (_step == _Step.unlock && BiometricUnlock.instance.value) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: TextButton.icon(
+                key: const Key('fingerprintButton'),
+                onPressed: _busy || blocked ? null : _tryFingerprint,
+                icon: const Icon(Icons.fingerprint),
+                label: const Text('Use fingerprint'),
+              ),
+            ),
+          ],
         ],
       ],
     );

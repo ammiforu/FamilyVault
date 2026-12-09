@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../models/vault_item.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
+import '../theme/appearance.dart';
 import 'family_sharing_screen.dart';
 import 'lock_screen.dart';
 
@@ -371,14 +372,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: _configureValuationApisDialog,
                 ),
                 const Divider(height: 1),
-                SwitchListTile(
-                  secondary: Icon(_isDarkMode ? Icons.dark_mode_outlined : Icons.light_mode_outlined),
-                  title: const Text('Dark mode'),
-                  value: _isDarkMode,
-                  onChanged: (val) {
-                    setState(() => _isDarkMode = val);
-                    widget.onThemeToggle();
-                  },
+                const ListTile(leading: Icon(Icons.contrast), title: Text('Appearance')),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Align(alignment: Alignment.centerLeft, child: AppearancePicker()),
+                ),
+                const ListTile(title: Text('Text size'), subtitle: Text('On top of your phone’s own text size')),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Align(alignment: Alignment.centerLeft, child: TextSizePicker()),
                 ),
               ],
             ),

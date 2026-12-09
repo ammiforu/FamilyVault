@@ -5,11 +5,13 @@ import '../dead_mans_switch/switch_controller.dart';
 import '../dead_mans_switch/switch_engine.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
+import '../theme/appearance.dart';
 import '../widgets/ledger.dart';
 import '../widgets/quick_add_menu.dart';
 import 'expiry_timeline_screen.dart';
 import 'profile_screen.dart';
 import 'property_screen.dart';
+import 'search_screen.dart';
 import 'sections.dart';
 import 'spreadsheet_screen.dart';
 import 'vehicle_screen.dart';
@@ -92,6 +94,17 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
               if (await QuickAddMenu.show(context)) setState(() {});
             },
           ),
+        IconButton(
+          key: const Key('ledger_search'),
+          tooltip: 'Search the vault',
+          icon: const Icon(Icons.search),
+          onPressed: () => SearchScreen.open(context),
+        ),
+        IconButton(
+          tooltip: Appearance.instance.isDark(context) ? 'Switch to light' : 'Switch to dark',
+          icon: Icon(Appearance.instance.isDark(context) ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+          onPressed: () => Appearance.instance.toggle(context),
+        ),
         IconButton(
           tooltip: 'Profiles',
           icon: Monogram(member?.name ?? 'F', size: 34),

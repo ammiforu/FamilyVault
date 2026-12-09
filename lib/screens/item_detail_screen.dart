@@ -1,5 +1,9 @@
+import 'dart:io';
 import 'dart:math';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
@@ -12,7 +16,11 @@ class ItemDetailScreen extends StatefulWidget {
   final VaultItem? item;
   final VaultCategory? initialCategory;
 
-  const ItemDetailScreen({super.key, this.item, this.initialCategory});
+  /// Opens the camera (or file picker on web) straight away, for "Snap a
+  /// document" from the add menu.
+  final bool startWithPhoto;
+
+  const ItemDetailScreen({super.key, this.item, this.initialCategory, this.startWithPhoto = false});
 
   @override
   State<ItemDetailScreen> createState() => _ItemDetailScreenState();
@@ -32,6 +40,8 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
   late VaultCategory _selectedCategory;
   bool _obscurePassword = true;
   bool _isFavorite = false;
+  String _attachmentPath = '';
+  bool _savingPhoto = false;
 
   @override
   void initState() {
@@ -46,6 +56,80 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     _expiryDateController = TextEditingController(text: item?.expiryDate ?? '');
     _notesController = TextEditingController(text: item?.notes ?? '');
     _isFavorite = item?.isFavorite ?? false;
+    _attachmentPath = item?.attachmentPath ?? '';
+    // Browsers only open a file picker from a tap, so web waits for one.
+    if (widget.startWithPhoto && !kIsWeb) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _pickPhoto(ImageSource.camera));
+    }
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    final picked = await ImagePicker().pickImage(
+      source: kIsWeb ? ImageSource.gallery : source,
+      imageQuality: 80,
+      maxWidth: 2400,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _savingPhoto = true);
+    final kept = await StorageService.instance.keepAttachment(picked);
+    if (!mounted) return;
+    setState(() {
+      _attachmentPath = kept;
+      _savingPhoto = false;
+      if (_titleController.text.trim().isEmpty && _selectedCategory == VaultCategory.document) {
+        _titleController.text = 'Scanned document ${DateFormat('d MMM yyyy').format(DateTime.now())}';
+      }
+    });
+  }
+
+  Widget _photoField() {
+    final l = context.ledger;
+    final hasPhoto = _attachmentPath.isNotEmpty;
+    final isData = _attachmentPath.startsWith('data:') || _attachmentPath.startsWith('blob:') || _attachmentPath.startsWith('http');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hasPhoto)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: Container(
+              constraints: const BoxConstraints(maxHeight: 260),
+              width: double.infinity,
+              color: l.surface,
+              child: isData
+                  ? Image.network(_attachmentPath, fit: BoxFit.contain, errorBuilder: (_, _, _) => const Text('Photo attached'))
+                  : Image.file(File(_attachmentPath), fit: BoxFit.contain, errorBuilder: (_, _, _) => const Text('Photo attached')),
+            ),
+          ),
+        if (_savingPhoto) const LinearProgressIndicator(),
+        Wrap(
+          spacing: 8,
+          children: [
+            if (!kIsWeb)
+              TextButton.icon(
+                key: const Key('item_take_photo'),
+                onPressed: () => _pickPhoto(ImageSource.camera),
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: Text(hasPhoto ? 'Retake' : 'Take a photo'),
+              ),
+            TextButton.icon(
+              key: const Key('item_choose_photo'),
+              onPressed: () => _pickPhoto(ImageSource.gallery),
+              icon: const Icon(Icons.photo_library_outlined),
+              label: Text(hasPhoto ? 'Choose another' : 'Choose a photo'),
+            ),
+            if (hasPhoto)
+              TextButton.icon(
+                onPressed: () => setState(() => _attachmentPath = ''),
+                icon: const Icon(Icons.close),
+                label: const Text('Remove'),
+              ),
+          ],
+        ),
+        Text('Photos are kept inside the app and included in encrypted backups.',
+            style: TextStyle(fontSize: 12, color: l.muted)),
+      ],
+    );
   }
 
   @override
@@ -100,6 +184,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       expiryDate: _expiryDateController.text.trim(),
       notes: _notesController.text.trim(),
       isFavorite: _isFavorite,
+      attachmentPath: _attachmentPath,
       createdAt: widget.item?.createdAt,
     );
 
@@ -305,6 +390,8 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                 alignLabelWithHint: true,
               ),
             ),
+            const SizedBox(height: 16),
+            _photoField(),
             const SizedBox(height: 28),
 
             // Save Button
