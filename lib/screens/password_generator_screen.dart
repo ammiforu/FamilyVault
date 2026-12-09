@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 
 class PasswordGeneratorScreen extends StatefulWidget {
@@ -69,9 +70,9 @@ class _PasswordGeneratorScreenState extends State<PasswordGeneratorScreen> {
   }
 
   Color _getStrengthColor(double strength) {
-    if (strength < 0.4) return Colors.red;
-    if (strength < 0.7) return Colors.orange;
-    return Colors.green;
+    if (strength < 0.4) return context.ledger.wax;
+    if (strength < 0.7) return context.ledger.ochre;
+    return context.ledger.moss;
   }
 
   String _getStrengthLabel(double strength) {
@@ -88,13 +89,7 @@ class _PasswordGeneratorScreenState extends State<PasswordGeneratorScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.key_rounded, size: 22),
-            SizedBox(width: 8),
-            Text('Password Generator'),
-          ],
-        ),
+        title: const Text('Password Generator'),
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
@@ -104,7 +99,7 @@ class _PasswordGeneratorScreenState extends State<PasswordGeneratorScreen> {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(6),
               border: Border.all(color: theme.colorScheme.outlineVariant),
             ),
             child: Column(
@@ -178,7 +173,7 @@ class _PasswordGeneratorScreenState extends State<PasswordGeneratorScreen> {
 
           // Options
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             child: Column(
               children: [
                 SwitchListTile(

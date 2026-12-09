@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../models/home_maintenance_task.dart';
@@ -17,7 +18,7 @@ class MaintenanceScreen extends StatefulWidget {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => Padding(
           padding: EdgeInsets.only(
@@ -33,7 +34,7 @@ class MaintenanceScreen extends StatefulWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(isEdit ? 'Edit Task' : 'Add Home Care Task', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+                  Text(isEdit ? 'Edit Task' : 'Add Home Care Task', style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 24)),
                   IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(ctx).pop(false)),
                 ],
               ),
@@ -107,13 +108,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.handyman_rounded, color: Colors.amber, size: 24),
-            SizedBox(width: 8),
-            Text('Home Care Schedule'),
-          ],
-        ),
+        title: const Text('Home upkeep'),
       ),
       body: tasks.isEmpty
           ? const Center(child: Text('No home maintenance tasks added yet.'))
@@ -129,8 +124,8 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     leading: CircleAvatar(
-                      backgroundColor: (urgent ? Colors.red : Colors.green).withAlpha(30),
-                      child: Icon(Icons.home_repair_service_rounded, color: urgent ? Colors.redAccent : Colors.green),
+                      backgroundColor: (urgent ? context.ledger.wax : context.ledger.moss).withAlpha(30),
+                      child: Icon(Icons.home_repair_service_rounded, color: urgent ? context.ledger.wax : context.ledger.moss),
                     ),
                     title: Text(t.taskName, style: const TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: Text(

@@ -62,19 +62,19 @@ class _VaultScreenState extends State<VaultScreen> {
   Color _getCategoryColor(VaultCategory cat) {
     switch (cat) {
       case VaultCategory.login:
-        return Colors.blue;
+        return context.ledger.ink;
       case VaultCategory.card:
-        return Colors.teal;
+        return context.ledger.ink;
       case VaultCategory.document:
-        return Colors.deepPurple;
+        return context.ledger.ink;
       case VaultCategory.legal:
-        return Colors.brown;
+        return context.ledger.ink;
       case VaultCategory.emergency:
-        return Colors.red;
+        return context.ledger.wax;
       case VaultCategory.wifi:
-        return Colors.amber.shade800;
+        return context.ledger.ochre;
       case VaultCategory.note:
-        return Colors.indigo;
+        return context.ledger.ink;
     }
   }
 
@@ -105,24 +105,11 @@ class _VaultScreenState extends State<VaultScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(Icons.shield_rounded, color: theme.colorScheme.primary, size: 20),
-            ),
-            const SizedBox(width: 10),
-            const Text('Family Vault', style: TextStyle(fontWeight: FontWeight.bold)),
-          ],
-        ),
+        title: const Text('Documents & logins'),
         actions: [
           IconButton(
             icon: Icon(_onlyFavorites ? Icons.star_rounded : Icons.star_outline_rounded),
-            color: _onlyFavorites ? Colors.amber : null,
+            color: _onlyFavorites ? context.ledger.ochre : null,
             tooltip: 'Filter favorites',
             onPressed: () => setState(() => _onlyFavorites = !_onlyFavorites),
           ),
@@ -160,7 +147,7 @@ class _VaultScreenState extends State<VaultScreen> {
                 filled: true,
                 isDense: true,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(6),
                   borderSide: BorderSide.none,
                 ),
                 suffixIcon: _searchQuery.isNotEmpty
@@ -235,13 +222,13 @@ class _VaultScreenState extends State<VaultScreen> {
                         elevation: 1.5,
                         margin: const EdgeInsets.only(bottom: 12),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(6),
                           side: BorderSide(
                             color: theme.colorScheme.outlineVariant.withAlpha(80),
                           ),
                         ),
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(6),
                           onTap: () async {
                             final res = await Navigator.of(context).push(
                               MaterialPageRoute(builder: (_) => ItemDetailScreen(item: item)),
@@ -306,7 +293,7 @@ class _VaultScreenState extends State<VaultScreen> {
                                     IconButton(
                                       icon: Icon(
                                         item.isFavorite ? Icons.star_rounded : Icons.star_outline_rounded,
-                                        color: item.isFavorite ? Colors.amber : null,
+                                        color: item.isFavorite ? context.ledger.ochre : null,
                                       ),
                                       onPressed: () async {
                                         await StorageService.instance.toggleFavorite(item.id);
@@ -322,7 +309,7 @@ class _VaultScreenState extends State<VaultScreen> {
                                 if (item.username.isNotEmpty)
                                   Row(
                                     children: [
-                                      const Icon(Icons.person_outline, size: 16, color: Colors.grey),
+                                      Icon(Icons.person_outline, size: 16, color: context.ledger.muted),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
@@ -343,7 +330,7 @@ class _VaultScreenState extends State<VaultScreen> {
                                 if (item.password.isNotEmpty)
                                   Row(
                                     children: [
-                                      const Icon(Icons.key_rounded, size: 16, color: Colors.grey),
+                                      Icon(Icons.key_rounded, size: 16, color: context.ledger.muted),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(

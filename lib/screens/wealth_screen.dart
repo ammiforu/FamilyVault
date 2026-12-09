@@ -5,6 +5,7 @@ import '../models/wealth_account.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ledger.dart';
 
 class WealthScreen extends StatefulWidget {
   const WealthScreen({super.key});
@@ -44,7 +45,7 @@ class WealthScreen extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
@@ -80,7 +81,7 @@ class WealthScreen extends StatefulWidget {
                     children: [
                       Text(
                         isEdit ? 'Edit Bank / Account' : 'Add Bank or Account',
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
+                        style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 24),
                       ),
                       IconButton(
                         icon: const Icon(Icons.close),
@@ -91,7 +92,7 @@ class WealthScreen extends StatefulWidget {
                   const SizedBox(height: 8),
 
                   // 1-TAP POPULAR BANK PICKER
-                  const Text('1. Tap your Bank / Institution (or type below)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.grey)),
+                  Text('1. Tap your Bank / Institution (or type below)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.ledger.muted)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -119,7 +120,7 @@ class WealthScreen extends StatefulWidget {
                   const SizedBox(height: 16),
 
                   // 1-TAP ACCOUNT TYPE CHIPS
-                  const Text('2. Account Type', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.grey)),
+                  Text('2. Account Type', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.ledger.muted)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -129,7 +130,7 @@ class WealthScreen extends StatefulWidget {
                       return ChoiceChip(
                         label: Text(t.displayName, style: const TextStyle(fontSize: 12)),
                         selected: isSelected,
-                        selectedColor: t.isLiability ? Colors.red.withAlpha(60) : Colors.green.withAlpha(60),
+                        selectedColor: t.isLiability ? context.ledger.wax.withAlpha(60) : context.ledger.moss.withAlpha(60),
                         onSelected: (_) => setModalState(() => selectedType = t),
                       );
                     }).toList(),
@@ -137,7 +138,7 @@ class WealthScreen extends StatefulWidget {
                   const SizedBox(height: 16),
 
                   // BALANCE + CURRENCY
-                  const Text('3. Current Balance', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.grey)),
+                  Text('3. Current Balance', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.ledger.muted)),
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -228,7 +229,7 @@ class WealthScreen extends StatefulWidget {
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                       ),
                       icon: const Icon(Icons.check_circle_rounded),
                       label: Text(isEdit ? 'Save Changes' : 'Save Account', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -302,7 +303,7 @@ class _WealthScreenState extends State<WealthScreen> {
                 ? '✓ Live FX rates synced (${rates.length} currencies)!'
                 : 'Could not reach live FX server. Check your internet connection.',
           ),
-          backgroundColor: rates != null && rates.isNotEmpty ? Colors.green : Colors.redAccent,
+          backgroundColor: rates != null && rates.isNotEmpty ? context.ledger.moss : context.ledger.wax,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -311,7 +312,6 @@ class _WealthScreenState extends State<WealthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final storage = StorageService.instance;
     final totalAssets = storage.totalAssets;
     final totalLiabilities = storage.totalLiabilities;
@@ -320,13 +320,7 @@ class _WealthScreenState extends State<WealthScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.account_balance_wallet_rounded, color: Colors.green, size: 24),
-            SizedBox(width: 8),
-            Text('Family Wealth & Banks'),
-          ],
-        ),
+        title: const Text('Money'),
         actions: [
           IconButton(
             icon: _isSyncing
@@ -346,38 +340,16 @@ class _WealthScreenState extends State<WealthScreen> {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
         children: [
           Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 20),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  theme.colorScheme.primaryContainer,
-                  theme.colorScheme.tertiaryContainer.withAlpha(180),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(24),
+              border: Border(bottom: BorderSide(color: context.ledger.rule)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'TOTAL FAMILY NET WORTH (USD)',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.2,
-                    color: theme.colorScheme.onPrimaryContainer.withAlpha(180),
-                  ),
-                ),
+                const MonoLabel('NET WORTH · USD'),
                 const SizedBox(height: 6),
-                Text(
-                  currencyFormat.format(netWorth),
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    color: theme.colorScheme.onPrimaryContainer,
-                  ),
-                ),
+                Figure(currencyFormat.format(netWorth), size: 44),
                 const SizedBox(height: 14),
                 const Divider(height: 1),
                 const SizedBox(height: 12),
@@ -387,7 +359,7 @@ class _WealthScreenState extends State<WealthScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Assets', style: TextStyle(fontSize: 12, color: Colors.green, fontWeight: FontWeight.w600)),
+                          Text('Assets', style: TextStyle(fontSize: 12, color: context.ledger.moss, fontWeight: FontWeight.w600)),
                           Text(currencyFormat.format(totalAssets), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                         ],
                       ),
@@ -396,7 +368,7 @@ class _WealthScreenState extends State<WealthScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Debts', style: TextStyle(fontSize: 12, color: Colors.redAccent, fontWeight: FontWeight.w600)),
+                          Text('Debts', style: TextStyle(fontSize: 12, color: context.ledger.wax, fontWeight: FontWeight.w600)),
                           Text(currencyFormat.format(totalLiabilities), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                         ],
                       ),
@@ -451,7 +423,7 @@ class _WealthScreenState extends State<WealthScreen> {
                 child: Center(
                   child: Column(
                     children: [
-                      const Icon(Icons.account_balance_outlined, size: 48, color: Colors.grey),
+                      Icon(Icons.account_balance_outlined, size: 48, color: context.ledger.muted),
                       const SizedBox(height: 8),
                       const Text('No bank accounts added yet.'),
                       const SizedBox(height: 8),
@@ -476,12 +448,12 @@ class _WealthScreenState extends State<WealthScreen> {
                   leading: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: isDebt ? Colors.red.withAlpha(20) : Colors.green.withAlpha(20),
-                      borderRadius: BorderRadius.circular(12),
+                      color: isDebt ? context.ledger.wax.withAlpha(20) : context.ledger.moss.withAlpha(20),
+                      borderRadius: BorderRadius.circular(6),
                     ),
                     child: Icon(
                       isDebt ? Icons.credit_card_rounded : Icons.account_balance_rounded,
-                      color: isDebt ? Colors.redAccent : Colors.green,
+                      color: isDebt ? context.ledger.wax : context.ledger.moss,
                     ),
                   ),
                   title: Text(acc.institution, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
@@ -498,7 +470,7 @@ class _WealthScreenState extends State<WealthScreen> {
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 15,
-                              color: isDebt ? Colors.redAccent : Colors.green,
+                              color: isDebt ? context.ledger.wax : context.ledger.moss,
                             ),
                           ),
                         ],
@@ -514,7 +486,7 @@ class _WealthScreenState extends State<WealthScreen> {
                         },
                         itemBuilder: (ctx) => [
                           const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                          const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: Colors.red))),
+                          PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: context.ledger.wax))),
                         ],
                       ),
                     ],
@@ -548,10 +520,10 @@ class _WealthScreenState extends State<WealthScreen> {
             height: 12,
             child: Row(
               children: [
-                if (rePct > 0) Expanded(flex: (rePct * 100).round(), child: Container(color: Colors.deepPurple)),
-                if (invPct > 0) Expanded(flex: (invPct * 100).round(), child: Container(color: Colors.blue)),
-                if (liqPct > 0) Expanded(flex: (liqPct * 100).round(), child: Container(color: Colors.green)),
-                if (vehPct > 0) Expanded(flex: (vehPct * 100).round(), child: Container(color: Colors.orange)),
+                if (rePct > 0) Expanded(flex: (rePct * 100).round(), child: Container(color: context.ledger.ink)),
+                if (invPct > 0) Expanded(flex: (invPct * 100).round(), child: Container(color: context.ledger.ink)),
+                if (liqPct > 0) Expanded(flex: (liqPct * 100).round(), child: Container(color: context.ledger.moss)),
+                if (vehPct > 0) Expanded(flex: (vehPct * 100).round(), child: Container(color: context.ledger.ochre)),
               ],
             ),
           ),
@@ -561,10 +533,10 @@ class _WealthScreenState extends State<WealthScreen> {
           spacing: 16,
           runSpacing: 8,
           children: [
-            _legendItem('Real Estate (${(rePct * 100).toStringAsFixed(0)}%)', Colors.deepPurple),
-            _legendItem('Investments (${(invPct * 100).toStringAsFixed(0)}%)', Colors.blue),
-            _legendItem('Cash / Bank (${(liqPct * 100).toStringAsFixed(0)}%)', Colors.green),
-            _legendItem('Vehicles (${(vehPct * 100).toStringAsFixed(0)}%)', Colors.orange),
+            _legendItem('Real Estate (${(rePct * 100).toStringAsFixed(0)}%)', context.ledger.ink),
+            _legendItem('Investments (${(invPct * 100).toStringAsFixed(0)}%)', context.ledger.ink),
+            _legendItem('Cash / Bank (${(liqPct * 100).toStringAsFixed(0)}%)', context.ledger.moss),
+            _legendItem('Vehicles (${(vehPct * 100).toStringAsFixed(0)}%)', context.ledger.ochre),
           ],
         ),
       ],

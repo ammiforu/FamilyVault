@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
+import '../dead_mans_switch/switch_controller.dart';
+import '../dead_mans_switch/switch_engine.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ledger.dart';
 import '../widgets/quick_add_menu.dart';
-import 'bills_screen.dart';
 import 'expiry_timeline_screen.dart';
-import 'insurance_screen.dart';
-import 'maintenance_screen.dart';
 import 'profile_screen.dart';
 import 'property_screen.dart';
+import 'sections.dart';
 import 'spreadsheet_screen.dart';
 import 'vehicle_screen.dart';
-import 'warranty_screen.dart';
 import 'wealth_screen.dart';
 
+/// The Ledger: net worth, what is coming due, the switch, and an index.
 class HomeDashboardScreen extends StatefulWidget {
   final ValueChanged<int> onNavigateTab;
 
@@ -24,44 +26,94 @@ class HomeDashboardScreen extends StatefulWidget {
 }
 
 class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
-  final currencyFormat = NumberFormat.currency(symbol: '\$', decimalDigits: 0);
-  bool _hideNetWorth = false;
+  final _money = NumberFormat.currency(symbol: '\$', decimalDigits: 0);
+  final _compact = NumberFormat.compactCurrency(symbol: '\$', decimalDigits: 1);
+  bool _hide = false;
+  final _switch = SwitchController.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _switch.addListener(_changed);
+    if (!_switch.isLoaded) _switch.load();
+  }
+
+  @override
+  void dispose() {
+    _switch.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final storage = StorageService.instance;
-    final activeMember = storage.activeMember;
-    final alerts = storage.getUpcomingAlerts();
+    final l = context.ledger;
     final isWide = MediaQuery.of(context).size.width >= 840;
+    final member = storage.activeMember;
 
     final isEmptyVault = storage.items.isEmpty &&
         storage.wealthAccounts.isEmpty &&
         storage.vehicles.isEmpty &&
         storage.properties.isEmpty &&
-        storage.warranties.isEmpty;
+        storage.warranties.isEmpty &&
+        storage.policies.isEmpty;
 
-    final leftColumn = Column(
+    final header = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildNetWorthCard(storage),
-        const SizedBox(height: 16),
-        _buildGlanceCard(storage, theme),
-        if (isEmptyVault) ...[
-          const SizedBox(height: 16),
-          _buildOnboardingCard(theme),
-        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              MonoLabel(DateFormat('EEE d MMM').format(DateTime.now()).toUpperCase()),
+              const SizedBox(height: 4),
+              Text(
+                member == null ? 'Our family' : '${member.name}’s ledger',
+                style: TextStyle(fontFamily: AppFonts.serif, fontStyle: FontStyle.italic, fontSize: 22, color: l.muted),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+        if (!isWide)
+          IconButton(
+            tooltip: 'Add to vault',
+            icon: const Icon(Icons.add),
+            onPressed: () async {
+              if (await QuickAddMenu.show(context)) setState(() {});
+            },
+          ),
+        IconButton(
+          tooltip: 'Profiles',
+          icon: Monogram(member?.name ?? 'F', size: 34),
+          onPressed: () => _push(const ProfileScreen()),
+        ),
       ],
     );
 
-    final rightColumn = Column(
+    final left = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Quick Actions', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        const SizedBox(height: 12),
-        _buildQuickActionsGrid(theme),
-        const SizedBox(height: 20),
-        _buildAlertsSection(alerts, theme),
+        _netWorth(storage, l),
+        if (isEmptyVault) _onboarding(l),
+        _comingDue(storage, l),
+      ],
+    );
+
+    final right = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _switchStrip(l),
+        _index(storage, l),
       ],
     );
 
@@ -69,118 +121,24 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
       body: SafeArea(
         child: ResponsiveContent(
           child: RefreshIndicator(
+            color: l.ink,
             onRefresh: () async => setState(() {}),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+              padding: EdgeInsets.fromLTRB(isWide ? 40 : 24, 20, isWide ? 40 : 24, 40),
               children: [
-                // HEADER
-                Row(
-                  children: [
-                    if (!isWide) ...[
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [AppTheme.forestPrimary, AppTheme.emeraldAccent],
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(Icons.shield_rounded, color: Colors.white, size: 20),
-                      ),
-                      const SizedBox(width: 12),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isWide ? 'Family Overview' : 'FamilyVault',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.4,
-                            ),
-                          ),
-                          Text(
-                            'Active profile: ${activeMember?.name ?? "My Family"}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!isWide) ...[
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                        icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Add', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                        onPressed: () async {
-                          if (await QuickAddMenu.show(context)) {
-                            setState(() {});
-                          }
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                    InkWell(
-                      borderRadius: BorderRadius.circular(24),
-                      onTap: () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const ProfileScreen()),
-                        );
-                        setState(() {});
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: theme.cardTheme.color,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: theme.dividerTheme.color ?? theme.colorScheme.outlineVariant,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 13,
-                              backgroundColor: Color(activeMember?.colorValue ?? 0xFF0F766E),
-                              child: Text(
-                                (activeMember?.name.isNotEmpty ?? false) ? activeMember!.name[0] : 'F',
-                                style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                            if (isWide) ...[
-                              const SizedBox(width: 8),
-                              Text(
-                                activeMember?.name ?? 'My Family',
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-
+                header,
                 if (isWide)
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(flex: 6, child: leftColumn),
-                      const SizedBox(width: 20),
-                      Expanded(flex: 5, child: rightColumn),
+                      Expanded(flex: 6, child: left),
+                      const SizedBox(width: 48),
+                      Expanded(flex: 5, child: Padding(padding: const EdgeInsets.only(top: 28), child: right)),
                     ],
                   )
                 else ...[
-                  leftColumn,
-                  const SizedBox(height: 22),
-                  rightColumn,
+                  left,
+                  right,
                 ],
               ],
             ),
@@ -190,434 +148,210 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
     );
   }
 
-  Widget _buildNetWorthCard(StorageService storage) {
-    final assets = storage.totalAssets;
-    final debts = storage.totalLiabilities;
-    final total = assets + debts;
-    final assetRatio = total > 0 ? (assets / total).clamp(0.0, 1.0) : 1.0;
-
-    return GestureDetector(
-      onTap: () => widget.onNavigateTab(2),
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF0F3D3E), Color(0xFF0F766E), Color(0xFF059669)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0F766E).withAlpha(55),
-              blurRadius: 24,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'FAMILY NET WORTH',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.4,
-                  ),
-                ),
-                Row(
-                  children: [
-                    InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () => setState(() => _hideNetWorth = !_hideNetWorth),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(30),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Icon(
-                          _hideNetWorth ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                          color: Colors.white,
-                          size: 15,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withAlpha(30),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.lock_rounded, color: Colors.white, size: 12),
-                          SizedBox(width: 4),
-                          Text('Encrypted', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              _hideNetWorth ? '••••••••' : currencyFormat.format(storage.netWorth),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 38,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -1.0,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-            const SizedBox(height: 16),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: SizedBox(
-                height: 6,
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: (assetRatio * 100).round().clamp(1, 100),
-                      child: Container(color: const Color(0xFF6EE7B7)),
-                    ),
-                    if (debts > 0)
-                      Expanded(
-                        flex: ((1 - assetRatio) * 100).round().clamp(1, 100),
-                        child: Container(color: const Color(0xFFFCA5A5)),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _heroMetric(
-                    'Total Assets',
-                    _hideNetWorth ? '••••••' : currencyFormat.format(assets),
-                    Icons.arrow_upward_rounded,
-                    const Color(0xFF6EE7B7),
-                  ),
-                ),
-                Container(width: 1, height: 28, color: Colors.white24),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _heroMetric(
-                    'Total Debts',
-                    _hideNetWorth ? '••••••' : currencyFormat.format(debts),
-                    Icons.arrow_downward_rounded,
-                    const Color(0xFFFCA5A5),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGlanceCard(StorageService storage, ThemeData theme) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _statBadge('${storage.items.length}', 'Docs', () => widget.onNavigateTab(1), theme),
-            _statBadge('${storage.wealthAccounts.length}', 'Accounts', () => widget.onNavigateTab(2), theme),
-            _statBadge('${storage.vehicles.length}', 'Vehicles', () => widget.onNavigateTab(3), theme),
-            _statBadge('${storage.properties.length}', 'Homes', () => widget.onNavigateTab(4), theme),
-            _statBadge('${storage.warranties.length}', 'Receipts', () {
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WarrantyScreen()));
-            }, theme),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOnboardingCard(ThemeData theme) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withAlpha(25),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(Icons.rocket_launch_rounded, color: theme.colorScheme.primary, size: 20),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Set up your Family Vault',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Your vault is clean and ready. Start by adding your first real account, home, vehicle, or importing a Google Sheet.',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.tonalIcon(
-                  icon: const Icon(Icons.account_balance_rounded, size: 16),
-                  label: const Text('Add Bank'),
-                  onPressed: () async {
-                    if (await WealthScreen.showAddAccountSheet(context)) setState(() {});
-                  },
-                ),
-                FilledButton.tonalIcon(
-                  icon: const Icon(Icons.home_work_rounded, size: 16),
-                  label: const Text('Pin Home'),
-                  onPressed: () async {
-                    if (await PropertyScreen.showAddPropertySheet(context)) setState(() {});
-                  },
-                ),
-                FilledButton.tonalIcon(
-                  icon: const Icon(Icons.directions_car_rounded, size: 16),
-                  label: const Text('Add Vehicle'),
-                  onPressed: () async {
-                    if (await VehicleScreen.showAddVehicleSheet(context)) setState(() {});
-                  },
-                ),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.table_chart_rounded, size: 16),
-                  label: const Text('Import Sheet'),
-                  onPressed: () async {
-                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SpreadsheetScreen()));
-                    setState(() {});
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildQuickActionsGrid(ThemeData theme) {
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 10,
-      mainAxisSpacing: 10,
-      childAspectRatio: 1.08,
-      children: [
-        _quickTile('Map & Homes', Icons.map_rounded, const Color(0xFF8B5CF6), () => widget.onNavigateTab(4), theme),
-        _quickTile('Life / LIC', Icons.health_and_safety_rounded, const Color(0xFF6366F1), () async {
-          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InsuranceScreen()));
-          setState(() {});
-        }, theme),
-        _quickTile('Vehicles', Icons.directions_car_rounded, const Color(0xFFF59E0B), () => widget.onNavigateTab(3), theme),
-        _quickTile('Receipts', Icons.receipt_long_rounded, const Color(0xFF14B8A6), () async {
-          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WarrantyScreen()));
-          setState(() {});
-        }, theme),
-        _quickTile('Bills & Subs', Icons.repeat_rounded, const Color(0xFFEC4899), () async {
-          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BillsScreen()));
-          setState(() {});
-        }, theme),
-        _quickTile('Sheets Sync', Icons.table_chart_rounded, const Color(0xFF22C55E), () async {
-          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SpreadsheetScreen()));
-          setState(() {});
-        }, theme),
-      ],
-    );
-  }
-
-  Widget _buildAlertsSection(
-    List<({String title, String subtitle, bool isUrgent, int tabIndex})> alerts,
-    ThemeData theme,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('Upcoming Alerts (${alerts.length})', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-            TextButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExpiryTimelineScreen())),
-              child: const Text('Full Timeline →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (alerts.isEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppTheme.emeraldAccent.withAlpha(28),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.check_circle_rounded, color: AppTheme.emeraldAccent, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'All caught up! No urgent renewals, oil changes, or warranty expirations.',
-                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          )
-        else
-          ...alerts.map((a) {
-            final alertColor = a.isUrgent ? Colors.redAccent : Colors.amber;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Card(
-                child: ListTile(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: alertColor.withAlpha(28),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      a.isUrgent ? Icons.priority_high_rounded : Icons.notifications_active_rounded,
-                      color: alertColor,
-                      size: 20,
-                    ),
-                  ),
-                  title: Text(a.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                  subtitle: Text(a.subtitle, style: const TextStyle(fontSize: 12)),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () {
-                    if (a.tabIndex == 5) {
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WarrantyScreen()));
-                    } else if (a.tabIndex == 6) {
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InsuranceScreen()));
-                    } else if (a.tabIndex == 7) {
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MaintenanceScreen()));
-                    } else {
-                      widget.onNavigateTab(a.tabIndex);
-                    }
-                  },
-                ),
-              ),
-            );
-          }),
-      ],
-    );
-  }
-
-  Widget _heroMetric(String label, String val, IconData icon, Color color) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(icon, size: 13, color: color),
-            const SizedBox(width: 4),
-            Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600)),
-          ],
-        ),
-        const SizedBox(height: 3),
-        Text(
-          val,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
-            fontSize: 17,
-            fontFeatures: [FontFeature.tabularFigures()],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _quickTile(String label, IconData icon, Color color, VoidCallback onTap, ThemeData theme) {
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+  Widget _netWorth(StorageService s, Ledger l) {
+    final up = s.totalAssets;
+    final owed = s.totalLiabilities;
+    String m(double v) => _hide ? '••••' : (v.abs() >= 100000 ? _compact.format(v) : _money.format(v));
+    return Container(
+      padding: const EdgeInsets.only(top: 28, bottom: 18),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: l.rule))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: color.withAlpha(26),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: color, size: 22),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              Expanded(child: Text('Net worth, everything counted', style: TextStyle(fontSize: 13, color: l.muted))),
+              IconButton(
+                tooltip: _hide ? 'Show amounts' : 'Hide amounts',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(_hide ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20, color: l.muted),
+                onPressed: () => setState(() => _hide = !_hide),
               ),
             ],
           ),
+          InkWell(
+            onTap: () => _push(const WealthScreen()),
+            child: AnimatedSwitcher(
+              duration: AppMotion.of(context, AppMotion.base),
+              child: Figure(_hide ? '\$ ••••••' : _money.format(s.netWorth), key: ValueKey(_hide), size: 52),
+            ),
+          ),
+          const SizedBox(height: 10),
+          DefaultTextStyle(
+            style: TextStyle(fontSize: 13, color: l.muted, fontFeatures: AppFonts.tabular),
+            child: Wrap(
+              spacing: 20,
+              runSpacing: 4,
+              children: [
+                Text.rich(TextSpan(text: 'Assets ', children: [TextSpan(text: m(up), style: TextStyle(color: l.ink))])),
+                Text.rich(TextSpan(text: 'Owed ', children: [TextSpan(text: m(owed), style: TextStyle(color: l.ink))])),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _onboarding(Ledger l) {
+    Widget add(String label, Future<bool> Function(BuildContext) open) => OutlinedButton(
+          onPressed: () async {
+            if (await open(context)) setState(() {});
+          },
+          child: Text(label),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('An empty ledger', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 6),
+          Text(
+            'Start with what you would want your family to find first: the house, the bank, the car.',
+            style: TextStyle(fontSize: 15, height: 1.5, color: l.muted),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              add('Add a home', PropertyScreen.showAddPropertySheet),
+              add('Add an account', WealthScreen.showAddAccountSheet),
+              add('Add a vehicle', VehicleScreen.showAddVehicleSheet),
+              TextButton(onPressed: () => _push(const SpreadsheetScreen()), child: const Text('Import a sheet')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _comingDue(StorageService s, Ledger l) {
+    final due = s.getUnifiedExpiries().where((e) => e.daysLeft >= -30 && e.daysLeft <= 90).take(5).toList();
+    final fmt = DateFormat('dd MMM');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHead(
+          'Coming due',
+          trailing: TextButton(onPressed: () => _push(const ExpiryTimelineScreen()), child: const Text('All dates')),
+        ),
+        if (due.isEmpty)
+          LedgerRow(topRule: true, title: 'Nothing due in the next 90 days.', titleStyle: TextStyle(fontSize: 15, color: l.muted))
+        else
+          for (var i = 0; i < due.length; i++)
+            LedgerRow(
+              topRule: i == 0,
+              lead: MonoLabel(fmt.format(due[i].date).toUpperCase(), color: due[i].daysLeft <= 14 ? l.wax : l.muted),
+              title: due[i].title,
+              trailing: Text(
+                due[i].daysLeft < 0
+                    ? '${-due[i].daysLeft} days late'
+                    : due[i].daysLeft == 0
+                        ? 'today'
+                        : '${due[i].daysLeft} days',
+                style: TextStyle(fontSize: 13, color: due[i].daysLeft < 0 ? l.wax : l.muted, fontFeatures: AppFonts.tabular),
+              ),
+            ),
+      ],
+    );
+  }
+
+  Widget _switchStrip(Ledger l) {
+    final st = _switch.isLoaded ? _switch.status : null;
+    final p = _switch.isLoaded ? _switch.config.policy : null;
+    final people = _switch.isLoaded ? _switch.config.contacts.length : 0;
+    String title;
+    String note;
+    double progress = 0;
+    final day = DateFormat('d MMM');
+    switch (st?.phase) {
+      case null:
+      case SwitchPhase.disabled:
+        title = 'Switch is off';
+        note = 'Choose who gets what if you go quiet.';
+      case SwitchPhase.released:
+        title = 'Records released';
+        note = 'Your trusted people have been sent their records.';
+        progress = 1;
+      case SwitchPhase.triggered:
+        title = 'Release triggered';
+        note = 'Open the switch to see what happens next.';
+        progress = 1;
+      case SwitchPhase.overdue:
+        title = 'Check-in missed';
+        note = 'Grace period ends ${day.format(st!.releaseAt!.toLocal())}. Check in now.';
+        progress = 1;
+      case SwitchPhase.reminderWindow:
+      case SwitchPhase.healthy:
+        title = st!.phase == SwitchPhase.healthy ? 'Switch armed' : 'Check-in due soon';
+        note = 'Check in by ${day.format(st.dueAt!.toLocal())}. $people ${people == 1 ? 'person' : 'people'} trusted.';
+        if (p?.lastCheckIn != null) {
+          final used = st.now.difference(p!.lastCheckIn!).inMinutes / p.checkInInterval.inMinutes;
+          progress = used.clamp(0.02, 1.0);
+        }
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Material(
+        color: l.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4), side: BorderSide(color: l.ruleStrong)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(4),
+          onTap: () => widget.onNavigateTab(3),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                SealRing(progress: progress, color: st?.needsAttention == true ? l.wax : l.ink),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: st?.needsAttention == true ? l.wax : l.ink)),
+                      const SizedBox(height: 2),
+                      Text(note, style: TextStyle(fontSize: 13, color: l.muted)),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, size: 18, color: l.muted),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _statBadge(String count, String label, VoidCallback onTap, ThemeData theme) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Column(
-          children: [
-            Text(
-              count,
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 19,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
-            ),
-          ],
-        ),
-      ),
+  Widget _index(StorageService s, Ledger l) {
+    final shown = vaultSections.where((v) => v.count != null).take(6).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHead('In the vault', trailing: TextButton(onPressed: () => widget.onNavigateTab(1), child: const Text('Everything'))),
+        LayoutBuilder(builder: (context, c) {
+          final w = (c.maxWidth - 24) / 2;
+          return Wrap(
+            spacing: 24,
+            children: [
+              for (final v in shown)
+                SizedBox(
+                  width: w,
+                  child: LedgerRow(
+                    title: v.title,
+                    trailing: Text('${v.count!(s)}', style: TextStyle(fontSize: 15, color: l.muted, fontFeatures: AppFonts.tabular)),
+                    onTap: () async {
+                      await v.open(context);
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                ),
+            ],
+          );
+        }),
+      ],
     );
   }
 }

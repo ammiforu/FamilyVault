@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../models/recurring_bill.dart';
@@ -22,7 +23,7 @@ class BillsScreen extends StatefulWidget {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => Padding(
           padding: EdgeInsets.only(
@@ -39,7 +40,7 @@ class BillsScreen extends StatefulWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(isEdit ? 'Edit Bill' : 'Add Recurring Bill', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+                    Text(isEdit ? 'Edit Bill' : 'Add Recurring Bill', style: const TextStyle(fontFamily: AppFonts.serif, fontSize: 24)),
                     IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(ctx).pop(false)),
                   ],
                 ),
@@ -157,13 +158,7 @@ class _BillsScreenState extends State<BillsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.repeat_rounded, color: Colors.orangeAccent, size: 24),
-            SizedBox(width: 8),
-            Text('Recurring Bills & Subs'),
-          ],
-        ),
+        title: const Text('Bills'),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
@@ -171,22 +166,22 @@ class _BillsScreenState extends State<BillsScreen> {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: Colors.orange.withAlpha(25),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.orange.withAlpha(80)),
+              color: context.ledger.ochre.withAlpha(25),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: context.ledger.ochre.withAlpha(80)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 Column(
                   children: [
-                    const Text('Monthly Burn', style: TextStyle(fontSize: 12, color: Colors.orangeAccent, fontWeight: FontWeight.w600)),
+                    Text('Monthly Burn', style: TextStyle(fontSize: 12, color: context.ledger.ochre, fontWeight: FontWeight.w600)),
                     Text(currencyFormat.format(monthlyTotal), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
                   ],
                 ),
                 Column(
                   children: [
-                    const Text('Annual Total', style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600)),
+                    Text('Annual Total', style: TextStyle(fontSize: 12, color: context.ledger.muted, fontWeight: FontWeight.w600)),
                     Text(currencyFormat.format(annualTotal), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                   ],
                 ),
@@ -202,8 +197,8 @@ class _BillsScreenState extends State<BillsScreen> {
                   margin: const EdgeInsets.only(bottom: 10),
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: Colors.orange.withAlpha(30),
-                      child: Text('${b.dueDayOfMonth}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.orangeAccent)),
+                      backgroundColor: context.ledger.ochre.withAlpha(30),
+                      child: Text('${b.dueDayOfMonth}', style: TextStyle(fontWeight: FontWeight.bold, color: context.ledger.ochre)),
                     ),
                     title: Text(b.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: Text('${b.category} • ${b.frequency} • ${b.isAutoPay ? "Auto-Pay ON" : "Manual Pay"}', style: const TextStyle(fontSize: 12)),
@@ -222,7 +217,7 @@ class _BillsScreenState extends State<BillsScreen> {
                           },
                           itemBuilder: (_) => [
                             const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                            const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: Colors.red))),
+                            PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: context.ledger.wax))),
                           ],
                         ),
                       ],

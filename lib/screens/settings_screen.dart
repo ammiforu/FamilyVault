@@ -142,9 +142,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Stored locally in your encrypted vault. Used only when fetching live property (RentCast) and vehicle (MarketCheck) market values.',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(fontSize: 12, color: context.ledger.muted),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -229,7 +229,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           // Vault Stats Card
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -256,7 +256,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Text('Security & Protection', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
           const SizedBox(height: 8),
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             child: Column(
               children: [
                 ListTile(
@@ -290,7 +290,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   leading: const Icon(Icons.lock_clock_outlined),
                   title: const Text('Lock Vault Now'),
                   subtitle: const Text('Immediately lock and require your passphrase to re-enter'),
-                  trailing: const Icon(Icons.lock_rounded, color: Colors.orange),
+                  trailing: Icon(Icons.lock_rounded, color: context.ledger.ochre),
                   onTap: _lockNow,
                 ),
               ],
@@ -302,11 +302,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Text('Data Management & Backup', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
           const SizedBox(height: 8),
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.table_view_outlined, color: Colors.green),
+                  leading: Icon(Icons.table_view_outlined, color: context.ledger.moss),
                   title: const Text('Export to CSV / Google Sheets'),
                   subtitle: const Text('Copy full spreadsheet records to clipboard'),
                   trailing: const Icon(Icons.copy_rounded),
@@ -314,7 +314,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.cleaning_services_rounded, color: Colors.redAccent),
+                  leading: Icon(Icons.cleaning_services_rounded, color: context.ledger.wax),
                   title: const Text('Clear All Data & Start Fresh'),
                   subtitle: const Text('Erase all vault records and reset to an empty vault'),
                   onTap: () async {
@@ -326,7 +326,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         actions: [
                           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
                           FilledButton(
-                            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+                            style: FilledButton.styleFrom(backgroundColor: context.ledger.wax),
                             onPressed: () => Navigator.of(ctx).pop(true),
                             child: const Text('Clear Everything'),
                           ),
@@ -353,11 +353,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Text('Preferences & Live APIs', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
           const SizedBox(height: 8),
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.auto_graph_rounded, color: Colors.teal),
+                  leading: Icon(Icons.auto_graph_rounded, color: context.ledger.ink),
                   title: const Text('Live Valuation APIs (RentCast / MarketCheck)'),
                   subtitle: Text(
                     StorageService.instance.rentcastApiKey.isNotEmpty || StorageService.instance.marketcheckApiKey.isNotEmpty
@@ -389,7 +389,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Center(
             child: Column(
               children: [
-                const Icon(Icons.shield_rounded, size: 36, color: Colors.blue),
+                Icon(Icons.shield_rounded, size: 36, color: context.ledger.ink),
                 const SizedBox(height: 4),
                 const Text('FamilyVault v1.0.0', style: TextStyle(fontWeight: FontWeight.bold)),
                 Text(
