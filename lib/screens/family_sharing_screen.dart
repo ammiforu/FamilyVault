@@ -3,9 +3,11 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../dead_mans_switch/switch_controller.dart';
+import '../dead_mans_switch/vault_records_adapter.dart';
+import '../sharing/friendly_error.dart';
 import '../drive/cloud_backend.dart';
 import '../drive/drive_family_screen.dart' show showDriveShareSheet;
-
 import '../sharing/shareables.dart';
 import '../sharing/sharing_backend.dart';
 import '../sharing/sharing_crypto.dart';
@@ -36,6 +38,8 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
 
   RemoteFamily? _family;
   List<RemoteMember> _members = [];
+  /// Families you joined by invite, each with its members.
+  List<(RemoteFamily, List<RemoteMember>)> _joined = [];
   List<RemoteInvite> _sentInvites = [];
   List<RemoteInvite> _myInvites = [];
   List<SharedRecordView> _sharedWithMe = [];
@@ -63,7 +67,7 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
     try {
       await body();
     } catch (e) {
-      _error = e.toString();
+      _error = friendlyError(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -72,6 +76,11 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
   Future<void> _refresh() => _run(() async {
         _family = await _svc.ensureMyFamily();
         _members = await _svc.backend.familyMembers(_family!.id);
+        final me = _svc.user!.id;
+        _joined = [
+          for (final f in await _svc.backend.myFamilies())
+            if (f.ownerId != me) (f, await _svc.backend.familyMembers(f.id)),
+        ];
         _sentInvites = await _svc.backend.invitesSentFor(_family!.id);
         _myInvites = await _svc.backend.invitesForMe();
         _sharedWithMe = await _svc.sharedWithMe();
@@ -97,6 +106,8 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
                 await _svc.backend.signOut();
                 _codeSent = false;
                 _hasKeys = null;
+                _code.clear();
+                _email.clear();
               }),
             ),
         ],
@@ -163,6 +174,15 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
           }),
           child: Text(_codeSent ? 'Sign in' : 'Email me a code'),
         ),
+        if (_codeSent)
+          TextButton(
+            onPressed: () => setState(() {
+              _codeSent = false;
+              _code.clear();
+              _error = null;
+            }),
+            child: const Text('Use a different email or get a new code'),
+          ),
       ];
 
   List<Widget> _unlock() {
@@ -185,7 +205,10 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
         onPressed: () async {
           await _run(() => _svc.setUpOrUnlock(passphrase: _passphrase.text, displayName: _name.text.trim()));
           _passphrase.clear();
-          if (_svc.isUnlocked) await _refresh();
+          if (_svc.isUnlocked) {
+            await _refresh();
+            _syncSwitch();
+          }
         },
         child: Text(firstTime ? 'Create my sharing key' : 'Unlock'),
       ),
@@ -288,6 +311,21 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
           child: Text('They join by signing in to FamilyVault with that email.', style: TextStyle(fontSize: 12)),
         ),
       ],
+      for (final (fam, members) in _joined) ...[
+        _section(theme, '${_nameIn(members, fam.ownerId) ?? 'A'}\'s family (you joined)'),
+        for (final m in members)
+          Card(
+            child: ListTile(
+              leading: Icon(m.role == 'owner' ? Icons.star_rounded : Icons.person_outline_rounded),
+              title: Text(Shareables.memberName(m) + (m.userId == me.id ? ' (you)' : '')),
+              subtitle: FutureBuilder<String>(
+                future: SharingCrypto.safetyCode(Uint8List.fromList(base64.decode(m.publicKey))),
+                builder: (_, s) => Text('${m.email}\nSafety code: ${s.data ?? '...'}'),
+              ),
+              isThreeLine: true,
+            ),
+          ),
+      ],
       _section(theme, 'Shared with me'),
       if (_sharedWithMe.isEmpty) const Text('Nothing yet.'),
       for (final r in _sharedWithMe)
@@ -334,11 +372,23 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
         child: Text(title, style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
       );
 
-  String _ownerName(String uid) {
-    for (final m in _members) {
+  String _ownerName(String uid) =>
+      _nameIn([..._members, for (final (_, ms) in _joined) ...ms], uid) ?? 'a family member';
+
+  static String? _nameIn(List<RemoteMember> members, String uid) {
+    for (final m in members) {
       if (m.userId == uid) return Shareables.memberName(m);
     }
-    return 'a family member';
+    return null;
+  }
+
+  /// A dead man's switch armed while signed out never reached the server;
+  /// now that we're signed in, send it (and refresh the sealed packages).
+  void _syncSwitch() {
+    final vault = VaultRecordsAdapter();
+    SwitchController.instance
+        .syncWithServer(records: vault.records(), ownerName: vault.ownerName)
+        .catchError((Object e) => debugPrint('Switch sync after sign-in failed: $e'));
   }
 
   Future<SharedPayload?> _pickLocalRecord() {
@@ -347,7 +397,7 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
       context: context,
       builder: (ctx) => ListView(children: [
         const ListTile(title: Text('Pick a record to share')),
-        if (all.isEmpty) const ListTile(title: Text('Add a vault item or property first.')),
+        if (all.isEmpty) const ListTile(title: Text('Add a record to your vault first.')),
         for (final p in all)
           ListTile(
             title: Text(p.title),
@@ -416,19 +466,30 @@ Future<void> showShareSheet(BuildContext context, SharedPayload payload) async {
           child: Row(children: [
             TextButton(
               onPressed: () async {
-                await svc.unshare(payload);
-                if (ctx.mounted) Navigator.of(ctx).pop();
+                try {
+                  await svc.unshare(payload);
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+                  }
+                }
               },
               child: const Text('Stop sharing'),
             ),
             const Spacer(),
             FilledButton(
               onPressed: () async {
-                await svc.share(payload, familyId: family.id, recipientIds: chosen);
-                if (ctx.mounted) Navigator.of(ctx).pop();
+                String note;
+                try {
+                  await svc.share(payload, familyId: family.id, recipientIds: chosen);
+                  note = chosen.length == 1 ? 'Shared with 1 person' : 'Shared with ${chosen.length} people';
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                } catch (e) {
+                  note = friendlyError(e);
+                }
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text('Shared with ${chosen.length} people')));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
                 }
               },
               child: const Text('Save'),

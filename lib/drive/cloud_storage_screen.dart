@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../theme/app_theme.dart';
+import '../dead_mans_switch/switch_controller.dart';
+import '../dead_mans_switch/vault_records_adapter.dart';
 import 'cloud_backend.dart';
 import 'family_cards_screen.dart';
 import 'google_drive_account.dart';
@@ -65,6 +67,9 @@ class _CloudStorageScreenState extends State<CloudStorageScreen> {
     try {
       final email = await _account.connect();
       await connectSwitchToCloud();
+      // A switch armed before connecting starts writing to Drive now.
+      final v = VaultRecordsAdapter();
+      await SwitchController.instance.syncWithServer(records: v.records(), ownerName: v.ownerName);
       _snack('Connected to Google Drive as $email.');
     } catch (e) {
       _snack('Could not connect to Google Drive: $e', ok: false);
