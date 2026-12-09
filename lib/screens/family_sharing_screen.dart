@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import '../dead_mans_switch/switch_controller.dart';
 import '../dead_mans_switch/vault_records_adapter.dart';
 import '../sharing/friendly_error.dart';
+import '../drive/cloud_backend.dart';
+import '../drive/drive_family_screen.dart' show showDriveShareSheet;
 import '../sharing/shareables.dart';
 import '../sharing/sharing_backend.dart';
 import '../sharing/sharing_crypto.dart';
@@ -434,6 +436,10 @@ class _FamilySharingScreenState extends State<FamilySharingScreen> {
 /// Lets the owner choose which family members get [payload]. Used from the
 /// sharing screen and from an item's detail screen.
 Future<void> showShareSheet(BuildContext context, SharedPayload payload) async {
+  if (await CloudBackendSetting.load() == CloudBackend.googleDrive) {
+    if (context.mounted) await showDriveShareSheet(context, payload);
+    return;
+  }
   final svc = sharingService;
   await SupabaseConfig.ensureInitialized();
   if (!context.mounted) return;

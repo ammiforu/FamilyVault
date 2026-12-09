@@ -4,6 +4,9 @@ import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import '../services/storage_service.dart';
 import '../services/vault_crypto.dart' show EncryptedBackupFile;
+import '../drive/cloud_storage_screen.dart';
+import '../drive/drive_vault.dart';
+import '../drive/google_drive_account.dart';
 
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
@@ -147,6 +150,94 @@ class _BackupScreenState extends State<BackupScreen> {
       _snack(e.message, ok: false);
     } catch (e) {
       _snack('Could not restore backup: $e', ok: false);
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  final _drive = GoogleDriveAccount.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _drive.restore().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  Future<void> _openStorageSettings() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CloudStorageScreen()));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _backupToDrive() async {
+    final password = await _askBackupPassword(confirm: true);
+    if (password == null) return;
+    setState(() => _working = true);
+    try {
+      final export = await StorageService.instance.exportEncryptedBackup(password);
+      await _drive.vault.uploadBackup(export.fileName, export.bytes);
+      _snack('Encrypted backup saved to Google Drive (FamilyVault/backups) with ${export.photosIncluded} photo(s).');
+    } catch (e) {
+      _snack('Could not back up to Google Drive: $e', ok: false);
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _restoreFromDrive() async {
+    setState(() => _working = true);
+    List<DriveBackup> backups;
+    try {
+      backups = await _drive.vault.listBackups();
+    } catch (e) {
+      _snack('Could not read Google Drive: $e', ok: false);
+      return;
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+    if (!mounted) return;
+    if (backups.isEmpty) {
+      _snack('No FamilyVault backups in your Google Drive yet.', ok: false);
+      return;
+    }
+    final chosen = await showDialog<DriveBackup>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Restore which backup?'),
+        children: [
+          for (final b in backups)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(ctx).pop(b),
+              child: Text(b.modifiedTime == null ? b.name : '${b.modifiedTime!.toLocal()}'.split('.').first),
+            ),
+        ],
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Replace this vault?'),
+        content: const Text('Restoring replaces everything currently in this vault with the contents of the backup.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Continue')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final password = await _askBackupPassword(confirm: false);
+    if (password == null) return;
+    setState(() => _working = true);
+    try {
+      final bytes = await _drive.vault.downloadBackup(chosen.id);
+      final r = await StorageService.instance.restoreEncryptedBackup(bytes, password);
+      _snack('Vault restored from Google Drive, including ${r.photosRestored} photo(s).');
+    } on VaultCryptoException catch (e) {
+      _snack(e.message, ok: false);
+    } catch (e) {
+      _snack('Could not restore from Google Drive: $e', ok: false);
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -310,6 +401,45 @@ class _BackupScreenState extends State<BackupScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // GOOGLE DRIVE
+          Text('Google Drive', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
+          const SizedBox(height: 8),
+          Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            child: Column(
+              children: _drive.isConnected
+                  ? [
+                      ListTile(
+                        leading: Icon(Icons.add_to_drive_outlined, color: context.ledger.ink),
+                        title: const Text('Back up to Google Drive'),
+                        subtitle: Text('Encrypted, into FamilyVault/backups in ${_drive.email}. The newest 5 are kept.'),
+                        trailing: _working
+                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.cloud_upload_outlined),
+                        onTap: _working ? null : _backupToDrive,
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: Icon(Icons.restore_rounded, color: context.ledger.ink),
+                        title: const Text('Restore from Google Drive'),
+                        subtitle: const Text('Pick one of your Drive backups'),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: _working ? null : _restoreFromDrive,
+                      ),
+                    ]
+                  : [
+                      ListTile(
+                        leading: Icon(Icons.add_to_drive_outlined, color: context.ledger.ink),
+                        title: const Text('Connect Google Drive'),
+                        subtitle: const Text('Keep encrypted backups in your own Drive'),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: _openStorageSettings,
+                      ),
+                    ],
             ),
           ),
           const SizedBox(height: 20),

@@ -37,6 +37,7 @@ The app was redesigned as a "ledger": paper, ink and a single wax-seal accent, i
 - **Passphrase lock with lockout.** After 5 wrong passphrases the app waits 30 seconds, doubling each time up to 1 hour.
 - **Upgrade from old PIN vaults.** Vaults from older versions that used a 4–6 digit PIN are re-encrypted on first unlock.
 - **Encrypted backups.** Export a `.fvbackup` file holding all records *and* attached photos, encrypted with AES-256-GCM under a separate backup password. Keep it in Google Drive or anywhere you like, and restore it on any device with that password.
+- **Your own Google Drive, no server.** Connect Google Drive to keep encrypted backups, family sharing and the dead man's switch in your own Drive. See [docs/GOOGLE_DRIVE.md](docs/GOOGLE_DRIVE.md).
 - **Starts empty.** No sample data, no tracking, no API keys in the code.
 
 ### What you can keep in the vault

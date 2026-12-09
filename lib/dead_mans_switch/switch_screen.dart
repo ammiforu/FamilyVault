@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../drive/open_release_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
@@ -96,15 +97,16 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
                 _note(
                   l.ochre,
                   'Not live yet. Your setup is saved and check-ins are tracked on this '
-                  'device, but nothing can be released until you sign in to Family '
-                  'Sharing. Trusted people also need a FamilyVault account in your family.',
+                  'device, but nothing can be released until you connect Google Drive '
+                  '(Settings > Where your data is kept) or sign in to Family Sharing on '
+                  'a FamilyVault server.',
                 ),
               if (!_c.isLocalOnly && _c.unreachableContacts.isNotEmpty)
                 _note(
                   l.wax,
                   "Can't prepare a release for ${_c.unreachableContacts.join(', ')} yet. "
-                  'Invite them to your family in Family Sharing; their release is '
-                  'set up at your next check-in after they join.',
+                  'Add their family card (Google Drive) or invite them in Family Sharing '
+                  '(server). Their release is set up when you add them.',
                 ),
               if (_c.lastSyncError != null) _note(l.wax, _c.lastSyncError!),
               if (_c.lastEscrowError != null) _note(l.wax, 'Could not update the server: ${_c.lastEscrowError}'),
@@ -126,6 +128,15 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
                 child: OutlinedButton(
                   onPressed: _showPreview,
                   child: const Text('Preview what each person would receive'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const OpenReleaseScreen())),
+                  child: const Text('Someone left you records? Open them here'),
                 ),
               ),
             ],
