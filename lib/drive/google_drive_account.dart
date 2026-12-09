@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'drive_client.dart';
 import 'drive_files.dart';
 import 'drive_vault.dart';
+import 'family_cards.dart';
 
 class GoogleDriveConfig {
   /// OAuth client id of type "Web application". The web build signs in with
@@ -42,6 +43,9 @@ class GoogleDriveAccount extends ChangeNotifier {
 
   late final DriveClient drive = DriveClient(accessToken);
   late final DriveVault vault = DriveVault(drive);
+
+  /// This person's sharing key, kept encrypted in their Drive.
+  late final DriveIdentity identity = DriveIdentity(vault);
 
   Future<void> _init() async {
     if (_initialized) return;
@@ -93,6 +97,7 @@ class GoogleDriveAccount extends ChangeNotifier {
     _token = null;
     _tokenExpiry = null;
     email = null;
+    identity.lock();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_emailKey);
     notifyListeners();

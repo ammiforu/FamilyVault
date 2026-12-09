@@ -212,7 +212,7 @@ function checkSwitch() {
       owner + ' set up FamilyVault to send you some records if they stopped checking in. ' +
       'They have not checked in since ' + fmt(last) + '.\n\n' +
       '1. Download this file: ' + link + '\n' +
-      '2. Open FamilyVault, go to More > Dead Man\'s Switch > Open what was left for you, and choose the file.\n\n' +
+      '2. Open FamilyVault, go to More > Dead Man\'s Switch, tap "Someone left you records? Open them here", and choose the file.\n\n' +
       'The file is encrypted so only your FamilyVault can open it.');
     released[p.key] = now;
   });

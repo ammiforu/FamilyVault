@@ -43,13 +43,27 @@ without activity.
 
 Timing tests for the script: `node --test test/apps_script/switch_rules.test.js`.
 
+## Family cards
+
+With no server, people swap public keys directly. In **Where your data is
+kept > Family cards** each person creates a sharing key once (saved in their
+Drive as `FamilyVault/identity.json`, the private half encrypted under a
+sharing passphrase with Argon2id), then copies their card (`FV1:...`, also
+shown as a QR code) to family members, who paste it in. Both phones show a
+20-digit safety code to compare, so a swapped card is caught.
+
+The switch seals each trusted person's package to the card with the same
+email. People without a card are listed as not reachable yet; adding their
+card re-seals right away.
+
+A recipient opens the file from the email (or from an Inactive Account
+Manager download) on the Dead Man's Switch screen: "Someone left you records?
+Open them here". Their sharing passphrase unlocks their key.
+
 ### Not done yet
 
-Packages need each recipient's public key. On Drive those will come from
-family cards (QR code or link) in the next change. Until then the switch writes
-its timing and check-ins to Drive, so reminders work, but no packages are
-escrowed. Recipients will open packages from a new "Open what was left for
-you" screen, also in the next change.
+Sharing individual records with family over Drive (the server's Family
+Sharing) and scanning QR codes with the camera.
 
 ## One-time Google Cloud setup (app owner)
 

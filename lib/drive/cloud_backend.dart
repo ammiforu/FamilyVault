@@ -8,6 +8,7 @@ import '../dead_mans_switch/switch_backend.dart';
 import '../dead_mans_switch/switch_controller.dart';
 import '../sharing/supabase_sharing_backend.dart';
 import 'drive_switch_backend.dart';
+import 'family_cards.dart';
 import 'google_drive_account.dart';
 
 enum CloudBackend { googleDrive, familyVaultServer }
@@ -48,8 +49,14 @@ Future<void> connectSwitchToCloud([SwitchController? controller]) async {
   await account.restore();
   if (c.backend is DriveSwitchBackend) return;
   c.backend = DriveSwitchBackend(account.vault, isSignedIn: () => account.isConnected);
-  // Packages need each recipient's public key. On Drive these come from
-  // family cards, which a later change adds; until then the switch writes its
-  // timing and check-ins (so reminders work) but escrows no packages.
-  c.sealer = const UnavailableSealer();
+  // Each recipient's public key comes from the family card they gave the
+  // owner. People without a card are listed as not reachable yet.
+  final cards = FamilyCardStore();
+  c.sealer = SharingReleaseSealer(
+    lookup: (email) async {
+      final card = await cards.byEmail(email);
+      return card == null ? null : (userId: card.email, publicKey: card.publicKey);
+    },
+    available: () => account.isConnected,
+  );
 }

@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../theme/app_theme.dart';
 import 'cloud_backend.dart';
+import 'family_cards_screen.dart';
 import 'google_drive_account.dart';
 
 /// Settings > Where your data is kept. Chooses Google Drive or a FamilyVault
@@ -138,6 +139,16 @@ class _CloudStorageScreenState extends State<CloudStorageScreen> {
                       onPressed: _working ? null : _connect,
                       icon: const Icon(Icons.add_to_drive_outlined),
                       label: const Text('Connect Google Drive'),
+                    ),
+                  if (_account.isConnected)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.badge_outlined),
+                      title: const Text('Family cards'),
+                      subtitle: const Text('Swap keys with family so records can be sealed for them'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.of(context)
+                          .push(MaterialPageRoute(builder: (_) => const FamilyCardsScreen())),
                     ),
                   const Divider(height: 32),
                   Text("Dead man's switch timer", style: theme.textTheme.titleMedium),

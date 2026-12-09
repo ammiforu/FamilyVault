@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../drive/open_release_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
@@ -96,8 +97,8 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
                 padding: const EdgeInsets.all(14),
                 child: Text(
                   "Can't prepare a release for ${_c.unreachableContacts.join(', ')} yet. "
-                  'Invite them to your family in Family Sharing; their release is '
-                  'set up at your next check-in after they join.',
+                  'Add their family card (Google Drive) or invite them in Family Sharing '
+                  '(server). Their release is set up when you add them.',
                 ),
               ),
             ),
@@ -128,6 +129,13 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
             label: const Text('Preview what each person would receive'),
             onPressed: _showPreview,
           ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            icon: const Icon(Icons.mark_email_unread_outlined),
+            label: const Text('Someone left you records? Open them here'),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const OpenReleaseScreen())),
+          ),
           const SizedBox(height: 32),
         ],
       ),
@@ -148,8 +156,9 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
           padding: EdgeInsets.all(14),
           child: Text(
             'Not live yet. Your setup is saved and check-ins are tracked on this '
-            'device, but nothing can be released until you sign in to Family '
-            'Sharing. Trusted people also need a FamilyVault account in your family.',
+            'device, but nothing can be released until you connect Google Drive '
+            '(Settings > Where your data is kept) or sign in to Family Sharing on '
+            'a FamilyVault server.',
           ),
         ),
       );
