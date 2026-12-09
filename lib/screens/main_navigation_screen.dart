@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import '../dead_mans_switch/switch_controller.dart';
 import '../drive/cloud_backend.dart';
+import '../drive/drive_family_screen.dart';
 import '../dead_mans_switch/switch_screen.dart';
 import '../dead_mans_switch/vault_records_adapter.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ledger.dart';
 import '../widgets/quick_add_menu.dart';
-import 'family_sharing_screen.dart';
 import 'home_dashboard_screen.dart';
 import 'sections.dart';
 import 'settings_screen.dart';
@@ -55,7 +55,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Widget _screen(int i) => switch (i) {
         0 => HomeDashboardScreen(onNavigateTab: _navigateToTab),
         1 => VaultIndexScreen(onChanged: () => setState(() {})),
-        2 => const FamilySharingScreen(),
+        2 => const FamilyTab(),
         3 => const DeadMansSwitchScreen(),
         _ => MoreScreen(onThemeToggle: widget.onThemeToggle, isDarkMode: widget.isDarkMode),
       };

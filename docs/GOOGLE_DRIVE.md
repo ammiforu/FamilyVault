@@ -60,10 +60,29 @@ A recipient opens the file from the email (or from an Inactive Account
 Manager download) on the Dead Man's Switch screen: "Someone left you records?
 Open them here". Their sharing passphrase unlocks their key.
 
-### Not done yet
+Cards can be pasted as text or scanned as a QR code with the camera
+(Android uses the Play services barcode model, downloaded on first use).
 
-Sharing individual records with family over Drive (the server's Family
-Sharing) and scanning QR codes with the camera.
+## Sharing records with family
+
+On Drive, the Family tab and every item's share button use family cards
+instead of server accounts. Sharing a record writes it, sealed for one person,
+into `FamilyVault/shares/<hash>.fvshare` in the sharer's Drive:
+
+```
+FamilyVault/shares/
+  index.json          { sha256(email): share file id }   id is in your family card
+  <hash>.fvshare      records sealed for that person (fresh AES-256-GCM key each save)
+```
+
+Both files are readable by anyone with their id (link sharing), and the share
+file is also shared with the person's Google account. The `drive.file` scope
+can't open other people's files, so the reading app downloads them by id with
+an API key (`GOOGLE_API_KEY`, restricted to the Drive API). Anyone who got a
+link would see only ciphertext, the sender's name and email, and hashed
+recipient emails. Removing a person rewrites their file without the record.
+Cards made before sharing existed have no index id; the Family tab says who
+needs to send theirs again.
 
 ## One-time Google Cloud setup (app owner)
 
@@ -81,13 +100,18 @@ All free, in one Google Cloud project:
    * **Android**. Package name `com.familyvault.app.family_vault`
      and the SHA-1 of each signing key (`keytool -list -v -keystore <keystore>`,
      or `./gradlew signingReport` in `android/`).
-4. Put the web client id in `config/supabase.local.json` (or any file passed
+4. **Credentials > Create credentials > API key**. Restrict it to the Google
+   Drive API (and to your Android app and web address). It lets the app
+   download files family members shared by link.
+5. Put the web client id and API key in `config/supabase.local.json` (or any file passed
    with `--dart-define-from-file`):
    ```json
-   { "GOOGLE_WEB_CLIENT_ID": "1234-abc.apps.googleusercontent.com" }
+   { "GOOGLE_WEB_CLIENT_ID": "1234-abc.apps.googleusercontent.com",
+     "GOOGLE_API_KEY": "AIza..." }
    ```
-   The client id is not a secret. Android uses it as the server client id.
-5. Web development: `flutter run -d chrome --web-port 7357 --dart-define-from-file=config/supabase.local.json`.
+   Neither is a secret (both ship inside the app), but keep the key restricted.
+   Android uses the web client id as the server client id.
+6. Web development: `flutter run -d chrome --web-port 7357 --dart-define-from-file=config/supabase.local.json`.
 
 On web, Google access tokens last one hour and can't be renewed silently; the
 app then asks the user to tap Reconnect.

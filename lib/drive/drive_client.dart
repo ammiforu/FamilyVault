@@ -144,4 +144,50 @@ class DriveClient implements DriveFiles {
       if (e.status != 404) rethrow; // already gone
     }
   }
+
+  @override
+  Future<void> shareWithAnyoneWithLink(String fileId) async {
+    await _json('POST', Uri.parse('$_api/files/$fileId/permissions'), {'type': 'anyone', 'role': 'reader'});
+  }
+
+  @override
+  Future<bool> shareWithEmail(String fileId, String email) async {
+    try {
+      await _json('POST', Uri.parse('$_api/files/$fileId/permissions?sendNotificationEmail=false'),
+          {'type': 'user', 'role': 'reader', 'emailAddress': email});
+      return true;
+    } on DriveException catch (e) {
+      if (e.needsSignIn) rethrow;
+      return false;
+    }
+  }
+}
+
+/// Downloads files other people shared by link, by id. Uses an API key when
+/// the build has one (GOOGLE_API_KEY), since the `drive.file` scope can't
+/// open other people's files; otherwise tries the user's own token.
+class PublicDriveReader {
+  PublicDriveReader({AccessTokenProvider? token, String? apiKey, http.Client? httpClient})
+      : _token = token,
+        _apiKey = apiKey ?? const String.fromEnvironment('GOOGLE_API_KEY'),
+        _http = httpClient ?? http.Client();
+
+  final AccessTokenProvider? _token;
+  final String _apiKey;
+  final http.Client _http;
+
+  Future<Uint8List> download(String fileId) async {
+    final useKey = _apiKey.isNotEmpty;
+    final uri = Uri.parse('${DriveClient._api}/files/$fileId').replace(queryParameters: {
+      'alt': 'media',
+      if (useKey) 'key': _apiKey,
+    });
+    final headers = <String, String>{};
+    if (!useKey && _token != null) headers['Authorization'] = 'Bearer ${await _token()}';
+    final res = await _http.get(uri, headers: headers);
+    if (res.statusCode >= 300) {
+      throw DriveException(res.statusCode, res.statusCode == 404 ? 'Shared file not found' : res.reasonPhrase ?? 'failed');
+    }
+    return res.bodyBytes;
+  }
 }

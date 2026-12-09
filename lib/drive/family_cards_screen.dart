@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import 'family_cards.dart';
 import 'google_drive_account.dart';
 import 'passphrase_dialog.dart';
+import 'scan_card_screen.dart';
 
 /// Swap family cards so FamilyVault can seal records for each other without
 /// a server. Each card is a public key plus a name and Google email.
@@ -59,7 +60,14 @@ class _FamilyCardsScreenState extends State<FamilyCardsScreen> {
         final pub = await _account.identity.publicKey();
         _hasKey = pub != null;
         if (pub != null) {
-          _mine = FamilyCard(name: VaultRecordsAdapter().ownerName, email: _account.email!, publicKey: pub);
+          String? index;
+          try {
+            index = await _account.sharing.ensureIndex();
+          } catch (_) {
+            // The card still works for the switch without it.
+          }
+          _mine = FamilyCard(
+              name: VaultRecordsAdapter().ownerName, email: _account.email!, publicKey: pub, shareIndexId: index);
           _mySafety = await _mine!.safetyCode();
         }
       }
@@ -98,7 +106,7 @@ class _FamilyCardsScreenState extends State<FamilyCardsScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Add a family card'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Paste the card text they sent you. It starts with FV1:', style: TextStyle(fontSize: 13)),
+          const Text('Paste the card text they sent you (it starts with FV1:), or scan the QR code on their phone.', style: TextStyle(fontSize: 13)),
           const SizedBox(height: 12),
           TextField(
             controller: ctrl,
@@ -108,6 +116,15 @@ class _FamilyCardsScreenState extends State<FamilyCardsScreen> {
           ),
         ]),
         actions: [
+          TextButton.icon(
+            onPressed: () async {
+              final scanned = await Navigator.of(ctx)
+                  .push<String>(MaterialPageRoute(builder: (_) => const ScanCardScreen()));
+              if (scanned != null && ctx.mounted) Navigator.pop(ctx, scanned);
+            },
+            icon: const Icon(Icons.qr_code_scanner_rounded),
+            label: const Text('Scan QR'),
+          ),
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Next')),
         ],

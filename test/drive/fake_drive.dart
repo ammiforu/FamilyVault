@@ -59,6 +59,24 @@ class FakeDrive implements DriveFiles {
   @override
   Future<void> delete(String fileId) async => files.remove(fileId);
 
+  final Set<String> linkShared = {};
+  final Map<String, Set<String>> sharedWith = {};
+
+  @override
+  Future<void> shareWithAnyoneWithLink(String fileId) async => linkShared.add(fileId);
+
+  @override
+  Future<bool> shareWithEmail(String fileId, String email) async {
+    sharedWith.putIfAbsent(fileId, () => {}).add(email);
+    return true;
+  }
+
+  /// What someone else can download by id: link-shared files only.
+  Future<Uint8List> publicDownload(String fileId) async {
+    if (!linkShared.contains(fileId) || !files.containsKey(fileId)) throw StateError('404 $fileId');
+    return files[fileId]!.bytes!;
+  }
+
   List<String> namesIn(String parentId) =>
       files.values.where((e) => e.parent == parentId).map((e) => e.name).toList()..sort();
 }

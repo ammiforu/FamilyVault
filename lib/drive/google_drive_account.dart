@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'drive_client.dart';
 import 'drive_files.dart';
+import 'drive_sharing.dart';
 import 'drive_vault.dart';
 import 'family_cards.dart';
 
@@ -46,6 +47,13 @@ class GoogleDriveAccount extends ChangeNotifier {
 
   /// This person's sharing key, kept encrypted in their Drive.
   late final DriveIdentity identity = DriveIdentity(vault);
+
+  /// Sharing single records with people whose family card you have.
+  late final DriveSharingService sharing = DriveSharingService(
+    vault: vault,
+    myEmail: () => email ?? '',
+    publicDownload: PublicDriveReader(token: accessToken).download,
+  );
 
   Future<void> _init() async {
     if (_initialized) return;

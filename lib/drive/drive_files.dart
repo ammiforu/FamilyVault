@@ -59,6 +59,14 @@ abstract class DriveFiles {
   Future<Uint8List> download(String fileId);
 
   Future<void> delete(String fileId);
+
+  /// Lets anyone with the file's id download it. Only used for files whose
+  /// contents are encrypted for specific people.
+  Future<void> shareWithAnyoneWithLink(String fileId);
+
+  /// Gives [email] read access without Google sending an email. Returns
+  /// false when Google refuses (e.g. not a Google account).
+  Future<bool> shareWithEmail(String fileId, String email);
 }
 
 extension DriveFilesHelpers on DriveFiles {

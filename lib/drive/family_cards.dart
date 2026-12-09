@@ -18,17 +18,26 @@ import '../sharing/sharing_crypto.dart';
 import 'drive_vault.dart';
 
 class FamilyCard {
-  const FamilyCard({required this.name, required this.email, required this.publicKey});
+  const FamilyCard({required this.name, required this.email, required this.publicKey, this.shareIndexId});
 
   final String name;
   final String email;
   final Uint8List publicKey;
 
+  /// Drive id of this person's share index, where your app looks for records
+  /// they shared with you. Missing on cards made before sharing existed.
+  final String? shareIndexId;
+
   static const prefix = 'FV1:';
 
   String get publicKeyBase64 => base64.encode(publicKey);
 
-  Map<String, dynamic> toJson() => {'n': name, 'e': email, 'k': publicKeyBase64};
+  Map<String, dynamic> toJson() => {
+        'n': name,
+        'e': email,
+        'k': publicKeyBase64,
+        if (shareIndexId != null) 'i': shareIndexId,
+      };
 
   /// The text people copy and paste. The final '.' marks the end, so words
   /// typed after it in a message aren't mistaken for part of the card.
@@ -52,13 +61,20 @@ class FamilyCard {
     if (key.length != 32 || !email.contains('@')) {
       throw const FormatException('That family card is damaged. Ask for it again.');
     }
-    return FamilyCard(name: (j['n'] as String? ?? '').trim(), email: email, publicKey: Uint8List.fromList(key));
+    final index = j['i'];
+    return FamilyCard(
+      name: (j['n'] as String? ?? '').trim(),
+      email: email,
+      publicKey: Uint8List.fromList(key),
+      shareIndexId: index is String && RegExp(r'^[A-Za-z0-9_\-]{10,200}$').hasMatch(index) ? index : null,
+    );
   }
 
   factory FamilyCard.fromJson(Map<String, dynamic> j) => FamilyCard(
         name: j['n'] as String? ?? '',
         email: j['e'] as String? ?? '',
         publicKey: Uint8List.fromList(base64.decode(j['k'] as String)),
+        shareIndexId: j['i'] as String?,
       );
 
   Future<String> safetyCode() => SharingCrypto.safetyCode(publicKey);
