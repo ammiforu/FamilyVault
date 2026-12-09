@@ -101,6 +101,15 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
                 ),
               ),
             ),
+          if (_c.lastSyncError != null)
+            Card(
+              color: theme.colorScheme.errorContainer,
+              margin: const EdgeInsets.only(bottom: 16),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(_c.lastSyncError!),
+              ),
+            ),
           if (_c.lastEscrowError != null)
             Card(
               color: theme.colorScheme.errorContainer,
