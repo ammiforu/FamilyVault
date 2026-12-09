@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../drive/cloud_storage_screen.dart';
 import '../dead_mans_switch/switch_screen.dart';
 import 'package:flutter/services.dart';
 import '../models/vault_item.dart';
@@ -305,6 +306,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             child: Column(
               children: [
+                ListTile(
+                  leading: const Icon(Icons.add_to_drive_outlined),
+                  title: const Text('Where your data is kept'),
+                  subtitle: const Text('Your Google Drive or a FamilyVault server'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const CloudStorageScreen())),
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: Icon(Icons.table_view_outlined, color: context.ledger.moss),
                   title: const Text('Export to CSV / Google Sheets'),

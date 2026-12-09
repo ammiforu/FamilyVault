@@ -60,6 +60,7 @@ An all-in-one, **local-first Family Life & Wealth Operating System** for **Andro
   - *Live Currency FX*: Open Exchange Rates (`open.er-api.com`)
   - *Live Home & Vehicle Valuations (Optional)*: RentCast AVM (`api.rentcast.io`) & MarketCheck (`api.marketcheck.com`) using your own locally-encrypted API keys
 - **Your Own Cloud Backup**: Export an AES-256-GCM encrypted `.fvbackup` file (all records plus attached document and receipt photos), protected by a backup password, and keep it in your Google Drive, iCloud, or local storage. Restore it on any device with just that password.
+- **Your Own Google Drive**: Connect Google Drive to keep encrypted backups and the dead man's switch in your own Drive, with no server. See [docs/GOOGLE_DRIVE.md](docs/GOOGLE_DRIVE.md).
 
 ---
 

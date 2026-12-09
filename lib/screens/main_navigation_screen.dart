@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../dead_mans_switch/switch_controller.dart';
-import '../dead_mans_switch/supabase_switch.dart';
+import '../drive/cloud_backend.dart';
 import '../dead_mans_switch/switch_screen.dart';
 import '../dead_mans_switch/vault_records_adapter.dart';
 import '../services/storage_service.dart';
@@ -36,7 +36,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     super.initState();
     // Unlocking the vault counts as a dead man's switch check-in.
     final vault = VaultRecordsAdapter();
-    connectSwitchToServer().whenComplete(() => SwitchController.instance
+    connectSwitchToCloud().whenComplete(() => SwitchController.instance
         .onVaultUnlocked(records: vault.records(), ownerName: vault.ownerName));
   }
 
