@@ -106,6 +106,7 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
                   'Invite them to your family in Family Sharing; their release is '
                   'set up at your next check-in after they join.',
                 ),
+              if (_c.lastSyncError != null) _note(l.wax, _c.lastSyncError!),
               if (_c.lastEscrowError != null) _note(l.wax, 'Could not update the server: ${_c.lastEscrowError}'),
               const SizedBox(height: 8),
               _statusCard(theme, status),
