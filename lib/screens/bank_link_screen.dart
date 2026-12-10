@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/bank_link.dart';
 import '../services/banks/bank_sync.dart';
 import '../services/banks/simplefin_client.dart';
+import '../services/banks/teller_client.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ledger.dart';
@@ -45,7 +46,7 @@ class _BankLinkScreenState extends State<BankLinkScreen> {
       _error = null;
     });
     try {
-      final (_, added) = await _sync.connectSimpleFin(_tokenCtrl.text);
+      final (_, added) = await _sync.connect(_tokenCtrl.text);
       _tokenCtrl.clear();
       if (mounted) _snack(added == 1 ? 'Connected. 1 account added to Money.' : 'Connected. $added accounts added to Money.');
     } on SimpleFinException catch (e) {
@@ -130,34 +131,49 @@ class _BankLinkScreenState extends State<BankLinkScreen> {
               ],
             ),
         ],
-        const SectionHead('Connect with SimpleFIN Bridge'),
-        Text(
-          'Works with most US banks, cards and brokerages. SimpleFIN charges you about \$15 a year directly; '
-          'FamilyVault adds nothing.',
-          style: TextStyle(fontSize: 13, color: l.muted, height: 1.4),
-        ),
+        const SectionHead('Connect a bank, free'),
+        Text('Works with most US banks and cards, through Teller.', style: TextStyle(fontSize: 13, color: l.muted, height: 1.4)),
         const SizedBox(height: 10),
-        Text('1. Open SimpleFIN Bridge, sign up and connect your banks there.', style: body),
+        Text('1. Open the Connect page, pick your bank and sign in there.', style: body),
         const SizedBox(height: 6),
         Align(
           alignment: Alignment.centerLeft,
           child: OutlinedButton.icon(
-            onPressed: () => launchUrl(Uri.parse(SimpleFinClient.createTokenUrl), mode: LaunchMode.externalApplication),
+            onPressed: () => launchUrl(TellerClient().connectPage, mode: LaunchMode.externalApplication),
             icon: const Icon(Icons.open_in_new_rounded, size: 18),
-            label: const Text('Open SimpleFIN Bridge'),
+            label: const Text('Open the Connect page'),
           ),
         ),
         const SizedBox(height: 12),
-        Text('2. Under “Apps”, tap “New connection”, name it FamilyVault, and copy the setup token.', style: body),
-        const SizedBox(height: 12),
-        Text('3. Paste it here.', style: body),
+        Text('2. Tap “Copy code” when it says you’re connected, and paste it below.', style: body),
+        const SizedBox(height: 16),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(bottom: 12),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          title: Text('Bank not listed? Use SimpleFIN Bridge', style: TextStyle(fontSize: 14, color: l.ink)),
+          children: [
+            Text(
+              'SimpleFIN covers more banks, brokerages and credit unions. It charges you about \$15 a year directly; '
+              'FamilyVault adds nothing. Sign up, connect your banks there, then under “Apps” tap “New connection” '
+              'and paste the setup token below.',
+              style: TextStyle(fontSize: 13, color: l.muted, height: 1.4),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => launchUrl(Uri.parse(SimpleFinClient.createTokenUrl), mode: LaunchMode.externalApplication),
+              icon: const Icon(Icons.open_in_new_rounded, size: 18),
+              label: const Text('Open SimpleFIN Bridge'),
+            ),
+          ],
+        ),
         const SizedBox(height: 8),
         TextField(
           controller: _tokenCtrl,
           minLines: 1,
           maxLines: 3,
           decoration: InputDecoration(
-            labelText: 'Setup token',
+            labelText: 'Paste your code or setup token',
             errorText: _error,
             errorMaxLines: 4,
             border: const OutlineInputBorder(),
