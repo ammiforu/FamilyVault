@@ -1323,6 +1323,8 @@ class StorageService {
           await e.delete();
           removed++;
         }
+      } on PathNotFoundException {
+        // Already gone (for example removed by a save that ran meanwhile).
       } catch (err) {
         debugPrint('FamilyVault: could not remove unused attachment: $err');
       }
