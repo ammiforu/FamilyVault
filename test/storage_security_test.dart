@@ -153,7 +153,9 @@ void main() {
     final w = storage.warranties.single;
     expect(w.itemName, 'Fridge');
     expect(w.imagePath, isNot(photo.path));
-    expect(await File(w.imagePath).readAsBytes(), photoBytes);
+    expect(w.imagePath, endsWith('.fvenc'));
+    expect(await File(w.imagePath).readAsBytes(), isNot(photoBytes)); // encrypted on disk
+    expect(await storage.readAttachment(w.imagePath), photoBytes);
 
     // Restored data is saved under the new device's passphrase.
     storage.clearSession();

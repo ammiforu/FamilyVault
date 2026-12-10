@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -9,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 import '../models/vault_item.dart';
 import '../services/storage_service.dart';
+import '../widgets/vault_image.dart';
 import '../sharing/shareables.dart';
 import 'family_sharing_screen.dart';
 
@@ -85,7 +85,6 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
   Widget _photoField() {
     final l = context.ledger;
     final hasPhoto = _attachmentPath.isNotEmpty;
-    final isData = _attachmentPath.startsWith('data:') || _attachmentPath.startsWith('blob:') || _attachmentPath.startsWith('http');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -96,9 +95,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
               constraints: const BoxConstraints(maxHeight: 260),
               width: double.infinity,
               color: l.surface,
-              child: isData
-                  ? Image.network(_attachmentPath, fit: BoxFit.contain, errorBuilder: (_, _, _) => const Text('Photo attached'))
-                  : Image.file(File(_attachmentPath), fit: BoxFit.contain, errorBuilder: (_, _, _) => const Text('Photo attached')),
+              child: VaultImage(_attachmentPath, fit: BoxFit.contain),
             ),
           ),
         if (_savingPhoto) const LinearProgressIndicator(),
@@ -126,7 +123,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
               ),
           ],
         ),
-        Text('Photos are kept inside the app and included in encrypted backups.',
+        Text('Photos are encrypted inside the app and included in encrypted backups.',
             style: TextStyle(fontSize: 12, color: l.muted)),
       ],
     );
