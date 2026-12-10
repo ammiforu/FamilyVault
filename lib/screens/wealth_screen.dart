@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../models/wealth_account.dart';
 import '../services/api_service.dart';
+import '../services/banks/bank_sync.dart';
+import 'bank_link_screen.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ledger.dart';
@@ -264,6 +266,18 @@ class _WealthScreenState extends State<WealthScreen> {
     if (rates != null && rates.isNotEmpty) {
       await StorageService.instance.updateExchangeRates(rates);
     }
+    if (StorageService.instance.bankLinks.isNotEmpty) {
+      final errors = await BankSync().refreshAll();
+      if (mounted) {
+        setState(() => _isSyncing = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(errors.isEmpty ? 'Bank balances and exchange rates updated.' : errors.join('\n')),
+          backgroundColor: errors.isEmpty ? context.ledger.moss : context.ledger.wax,
+          behavior: SnackBarBehavior.floating,
+        ));
+      }
+      return;
+    }
     if (mounted) {
       setState(() => _isSyncing = false);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -278,6 +292,11 @@ class _WealthScreenState extends State<WealthScreen> {
         ),
       );
     }
+  }
+
+  Future<void> _openLinks() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BankLinkScreen()));
+    if (mounted) setState(() {});
   }
 
   Future<void> _add([WealthAccount? a]) async {
@@ -301,8 +320,13 @@ class _WealthScreenState extends State<WealthScreen> {
           icon: _isSyncing
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : const Icon(Icons.sync_rounded),
-          tooltip: 'Update exchange rates',
+          tooltip: StorageService.instance.bankLinks.isEmpty ? 'Update exchange rates' : 'Update bank balances and exchange rates',
           onPressed: _isSyncing ? null : _refreshSyncRates,
+        ),
+        IconButton(
+          icon: const Icon(Icons.account_balance_outlined),
+          tooltip: 'Link banks for automatic balances',
+          onPressed: _openLinks,
         ),
         const SizedBox(width: 4),
         FilledButton(onPressed: _add, child: const Text('Add')),
@@ -326,8 +350,11 @@ class _WealthScreenState extends State<WealthScreen> {
         ),
         const SectionHead('Accounts'),
         if (accounts.isEmpty)
-          EmptyNote('No accounts recorded yet.', actionLabel: 'Add the first one', onAction: _add)
-        else
+          EmptyNote('No accounts recorded yet.', actionLabel: 'Add the first one', onAction: _add),
+        if (accounts.isEmpty || storage.bankLinks.isEmpty)
+          EmptyNote('Tired of typing balances? Link your banks and they update themselves.',
+              actionLabel: 'Link banks', onAction: _openLinks),
+        if (accounts.isNotEmpty)
           for (var i = 0; i < accounts.length; i++) _entry(accounts[i], first: i == 0),
       ],
     );
@@ -344,6 +371,7 @@ class _WealthScreenState extends State<WealthScreen> {
         acc.accountName,
         if (acc.maskedNumber.isNotEmpty) '···· ${acc.maskedNumber.replaceAll(RegExp(r'[^0-9]'), '')}',
         acc.assignedMember,
+        if (acc.isLinked) 'linked · ${DateFormat.MMMd().format(acc.lastUpdated)}',
       ].where((e) => e.trim().isNotEmpty).join(' · '),
       figure: '${isDebt ? '−' : ''}$symbol${NumberFormat.decimalPattern().format(acc.balance.round())}',
       figureColor: isDebt ? l.wax : null,

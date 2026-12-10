@@ -33,7 +33,9 @@ class Shareables {
       type: 'wealth_account',
       localId: a.id,
       title: _title('${a.institution} ${a.accountName}', 'Account'),
-      data: a.toJson());
+      data: a.toJson()
+        ..remove('linkId')
+        ..remove('externalId'));
 
   static SharedPayload fromInsurance(InsurancePolicy p) {
     final data = p.toJson()

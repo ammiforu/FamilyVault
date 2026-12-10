@@ -17,6 +17,8 @@ import '../models/vault_item.dart';
 import '../models/vehicle.dart';
 import '../models/warranty_receipt.dart';
 import '../models/wealth_account.dart';
+import '../models/credit_score.dart';
+import '../models/bank_link.dart';
 import 'encryption_service.dart';
 import 'vault_crypto.dart';
 
@@ -40,6 +42,8 @@ class StorageService {
 
   List<VaultItem> _items = [];
   List<WealthAccount> _wealthAccounts = [];
+  List<CreditScore> _creditScores = [];
+  List<BankLink> _bankLinks = [];
   List<Vehicle> _vehicles = [];
   List<PropertyAsset> _properties = [];
   List<WarrantyReceipt> _warranties = [];
@@ -60,6 +64,8 @@ class StorageService {
 
   List<VaultItem> get items => List.unmodifiable(_items);
   List<WealthAccount> get wealthAccounts => List.unmodifiable(_wealthAccounts);
+  List<CreditScore> get creditScores => List.unmodifiable(_creditScores);
+  List<BankLink> get bankLinks => List.unmodifiable(_bankLinks);
   List<Vehicle> get vehicles => List.unmodifiable(_vehicles);
   List<PropertyAsset> get properties => List.unmodifiable(_properties);
   List<WarrantyReceipt> get warranties => List.unmodifiable(_warranties);
@@ -106,6 +112,8 @@ class StorageService {
   Future<void> _initEmptyVault() async {
     _items = [];
     _wealthAccounts = [];
+    _creditScores = [];
+    _bankLinks = [];
     _vehicles = [];
     _properties = [];
     _warranties = [];
@@ -277,6 +285,18 @@ class StorageService {
         subtitle: t.area,
         date: t.nextDueDate,
         daysLeft: t.daysUntilDue,
+      ));
+    }
+
+    for (final c in latestCreditScores) {
+      final due = c.nextCheck;
+      if (due == null) continue;
+      list.add((
+        title: '${c.member.isEmpty ? 'Credit' : c.member}’s credit score check',
+        category: 'Credit',
+        subtitle: 'Last ${c.score}${c.bureau.isEmpty ? '' : ' · ${c.bureau}'}',
+        date: due,
+        daysLeft: due.difference(now).inDays,
       ));
     }
 
@@ -482,6 +502,8 @@ class StorageService {
     _legacyMigrationPending = false;
     _items = [];
     _wealthAccounts = [];
+    _creditScores = [];
+    _bankLinks = [];
     _vehicles = [];
     _properties = [];
     _warranties = [];
@@ -599,6 +621,14 @@ class StorageService {
             ?.map((e) => HomeMaintenanceTask.fromJson(e as Map<String, dynamic>))
             .toList() ??
         [];
+    _creditScores = (data['creditScores'] as List<dynamic>?)
+            ?.map((e) => CreditScore.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        [];
+    _bankLinks = (data['bankLinks'] as List<dynamic>?)
+            ?.map((e) => BankLink.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        [];
 
     _activeMemberId = data['activeMemberId'] as String? ?? (_members.isNotEmpty ? _members.first.id : '');
     _rentcastApiKey = data['rentcastApiKey'] as String? ?? '';
@@ -628,6 +658,8 @@ class StorageService {
         'bills': _bills.map((e) => e.toJson()).toList(),
         'healthRecords': _healthRecords.map((e) => e.toJson()).toList(),
         'maintenanceTasks': _maintenanceTasks.map((e) => e.toJson()).toList(),
+        'creditScores': _creditScores.map((e) => e.toJson()).toList(),
+        'bankLinks': _bankLinks.map((e) => e.toJson()).toList(),
       };
 
   /// Encrypts and writes the vault. Writes are queued so two quick saves
@@ -712,6 +744,90 @@ class StorageService {
   Future<void> deleteWealthAccount(String id) async {
     _wealthAccounts.removeWhere((a) => a.id == id);
     await saveVaultBundle();
+  }
+
+  /// Adds many vault items in one save (password import).
+  Future<void> addVaultItems(List<VaultItem> items) async {
+    if (items.isEmpty) return;
+    _items.insertAll(0, items);
+    await saveVaultBundle();
+  }
+
+  /// Replaces items in place by id (password import updates).
+  Future<void> replaceVaultItems(List<VaultItem> items) async {
+    for (final it in items) {
+      final i = _items.indexWhere((e) => e.id == it.id);
+      if (i >= 0) _items[i] = it;
+    }
+    await saveVaultBundle();
+  }
+
+  Future<void> saveCreditScore(CreditScore score) async {
+    final i = _creditScores.indexWhere((e) => e.id == score.id);
+    if (i >= 0) {
+      _creditScores[i] = score;
+    } else {
+      _creditScores.insert(0, score);
+    }
+    await saveVaultBundle();
+  }
+
+  Future<void> deleteCreditScore(String id) async {
+    _creditScores.removeWhere((e) => e.id == id);
+    await saveVaultBundle();
+  }
+
+  /// The newest score per person, newest first.
+  List<CreditScore> get latestCreditScores {
+    final byMember = <String, CreditScore>{};
+    for (final s in _creditScores) {
+      final k = s.member.trim().toLowerCase();
+      final cur = byMember[k];
+      if (cur == null || s.checkedOn.isAfter(cur.checkedOn)) byMember[k] = s;
+    }
+    return byMember.values.toList()..sort((a, b) => b.checkedOn.compareTo(a.checkedOn));
+  }
+
+  Future<void> saveBankLink(BankLink link) async {
+    final i = _bankLinks.indexWhere((e) => e.id == link.id);
+    if (i >= 0) {
+      _bankLinks[i] = link;
+    } else {
+      _bankLinks.add(link);
+    }
+    await saveVaultBundle();
+  }
+
+  /// Removes a link. Its accounts stay as ordinary manual accounts.
+  Future<void> deleteBankLink(String id) async {
+    _bankLinks.removeWhere((e) => e.id == id);
+    for (final a in _wealthAccounts.where((a) => a.linkId == id)) {
+      a.linkId = '';
+      a.externalId = '';
+    }
+    await saveVaultBundle();
+  }
+
+  /// Merges balances from a linked bank: updates accounts already linked
+  /// (keeping the person's own name, owner and notes), adds new ones.
+  /// Returns how many accounts were added.
+  Future<int> applyLinkedAccounts(String linkId, List<WealthAccount> fetched) async {
+    var added = 0;
+    for (final f in fetched) {
+      final i = _wealthAccounts.indexWhere((a) => a.linkId == linkId && a.externalId == f.externalId);
+      if (i >= 0) {
+        final a = _wealthAccounts[i];
+        a.balance = f.balance;
+        a.currency = f.currency;
+        a.lastUpdated = f.lastUpdated;
+        if (a.maskedNumber.isEmpty) a.maskedNumber = f.maskedNumber;
+      } else {
+        _wealthAccounts.add(f..linkId = linkId);
+        added++;
+      }
+    }
+    await saveVaultBundle();
+    return added;
   }
 
   Future<void> addVehicle(Vehicle vehicle) async {
