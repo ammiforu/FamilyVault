@@ -1,5 +1,3 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ledger.dart';
@@ -9,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../models/warranty_receipt.dart';
 import '../services/storage_service.dart';
+import '../widgets/vault_image.dart';
 
 class WarrantyScreen extends StatefulWidget {
   const WarrantyScreen({super.key});
@@ -110,7 +109,9 @@ class WarrantyScreen extends StatefulWidget {
                         label: const Text('Take a photo'),
                         onPressed: () async {
                           final file = await picker.pickImage(source: ImageSource.camera, imageQuality: 80);
-                          if (file != null) setModalState(() => imagePath = file.path);
+                          if (file == null) return;
+                          final kept = await StorageService.instance.keepAttachment(file);
+                          setModalState(() => imagePath = kept);
                         },
                       ),
                     ),
@@ -121,7 +122,9 @@ class WarrantyScreen extends StatefulWidget {
                         label: const Text('From gallery'),
                         onPressed: () async {
                           final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
-                          if (file != null) setModalState(() => imagePath = file.path);
+                          if (file == null) return;
+                          final kept = await StorageService.instance.keepAttachment(file);
+                          setModalState(() => imagePath = kept);
                         },
                       ),
                     ),
@@ -131,9 +134,7 @@ class WarrantyScreen extends StatefulWidget {
                   const SizedBox(height: 10),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(6),
-                    child: kIsWeb
-                        ? Image.network(imagePath, height: 110, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Text('Receipt photo attached'))
-                        : Image.file(File(imagePath), height: 110, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Text('Receipt photo attached')),
+                    child: VaultImage(imagePath, height: 110, width: double.infinity, fallbackLabel: 'Receipt photo attached'),
                   ),
                 ],
                 ExpansionTile(

@@ -403,6 +403,7 @@ class StorageService {
       _dataKey = key;
       _applyBundleMap(json.decode(plain) as Map<String, dynamic>);
       if (_members.isEmpty) await _initEmptyVault();
+      _startAttachmentMigration();
       return true;
     } catch (_) {
       return false;
@@ -451,6 +452,7 @@ class StorageService {
       if (await f.exists()) await f.delete();
     }
     _legacyMigrationPending = false;
+    _startAttachmentMigration();
   }
 
   /// Re-wraps the data key under a new passphrase. The vault file itself does
@@ -476,6 +478,7 @@ class StorageService {
   /// Locks the vault: forgets the key and drops decrypted data from memory.
   void clearSession() {
     _dataKey = null;
+    _attachmentMigration = null;
     _legacyMigrationPending = false;
     _items = [];
     _wealthAccounts = [];
@@ -552,6 +555,7 @@ class StorageService {
     final plainJson = await VaultCrypto.decryptString(encryptedContent, key, context: _vaultContext);
     _applyBundleMap(json.decode(plainJson) as Map<String, dynamic>);
     if (_members.isEmpty) await _initEmptyVault();
+    _startAttachmentMigration();
   }
 
   void _applyBundleMap(Map<String, dynamic> data) {
@@ -1081,14 +1085,34 @@ class StorageService {
     return BackupRestore(photosRestored: remap.length);
   }
 
-  Future<List<int>> _readAttachment(String path) async {
+  Future<List<int>> _readAttachment(String path) => readAttachment(path);
+
+  /// Bytes of an attached photo or document, decrypted if it is one of the
+  /// vault's encrypted files. Throws if it cannot be read.
+  Future<Uint8List> readAttachment(String path) async {
     if (path.startsWith('data:')) return UriData.parse(path).contentAsBytes();
-    return XFile(path).readAsBytes();
+    final raw = await XFile(path).readAsBytes();
+    if (!isEncryptedAttachment(path)) return raw;
+    final key = _dataKey;
+    if (key == null) throw StateError('Vault is locked');
+    return VaultCrypto.decryptBytes(raw, key, aad: utf8.encode(_attachmentContext));
   }
 
-  /// Keeps a picked or camera photo inside the app's own folder (the
-  /// picker's copy lives in a cache that the phone may clear).
-  Future<String> keepAttachment(XFile file) async => _storeRestoredAttachment(file.name, await file.readAsBytes());
+  /// Attachment files on the device end in this and are AES-256-GCM
+  /// ciphertext under the vault data key.
+  static const String encryptedAttachmentSuffix = '.fvenc';
+  static const String _attachmentContext = 'FamilyVault/attachment/v1';
+
+  static bool isEncryptedAttachment(String path) => path.endsWith(encryptedAttachmentSuffix);
+
+  /// Keeps a picked or camera photo inside the app's own folder, encrypted
+  /// (the picker's copy lives in a cache that the phone may clear). The
+  /// picker's own plaintext copy is deleted when it sits in the app cache.
+  Future<String> keepAttachment(XFile file) async {
+    final kept = await _storeRestoredAttachment(file.name, await file.readAsBytes());
+    if (!kIsWeb) await _deleteIfAppOwned(file.path);
+    return kept;
+  }
 
   Future<String> _storeRestoredAttachment(String name, List<int> bytes) async {
     if (kIsWeb) {
@@ -1097,12 +1121,92 @@ class StorageService {
       // small (about 5 MB), so large photo sets may not fit on web.
       return UriData.fromBytes(bytes, mimeType: _mimeFor(name)).toString();
     }
-    final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/attachments');
+    final key = _dataKey;
+    if (key == null) throw StateError('Vault is locked');
+    final dir = await _attachmentsDir();
     await dir.create(recursive: true);
     final safe = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    final file = File('${dir.path}/${const Uuid().v4()}_$safe');
-    await file.writeAsBytes(bytes, flush: true);
+    final file = File('${dir.path}/${const Uuid().v4()}_$safe$encryptedAttachmentSuffix');
+    final sealed = await VaultCrypto.encryptBytes(bytes, key, aad: utf8.encode(_attachmentContext));
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsBytes(sealed, flush: true);
+    await tmp.rename(file.path);
     return file.path;
+  }
+
+  Future<Directory> _attachmentsDir() async =>
+      Directory('${(await getApplicationDocumentsDirectory()).path}/attachments');
+
+  /// Deletes [path] only if it lives in this app's own documents or cache
+  /// folder, so a photo in the phone's gallery is never touched.
+  Future<void> _deleteIfAppOwned(String path) async {
+    try {
+      final roots = <String>[(await getApplicationDocumentsDirectory()).path];
+      try {
+        roots.add((await getTemporaryDirectory()).path);
+      } catch (_) {}
+      final abs = File(path).absolute.path;
+      if (!roots.any((r) => abs.startsWith('$r${Platform.pathSeparator}'))) return;
+      final f = File(abs);
+      if (await f.exists()) await f.delete();
+    } catch (e) {
+      debugPrint('FamilyVault: could not remove plaintext copy: $e');
+    }
+  }
+
+  Future<void>? _attachmentMigration;
+
+  /// Encrypts photos saved by older versions as plain files, points the
+  /// vault at the encrypted copies and deletes the plain ones. Safe to run
+  /// more than once; files that are missing are left as they are.
+  /// Returns how many files were encrypted.
+  Future<int> encryptLegacyAttachments() async {
+    final key = _dataKey;
+    if (kIsWeb || key == null) return 0;
+    final remap = <String, String>{};
+    for (final path in _attachmentPaths()) {
+      if (isEncryptedAttachment(path) || path.startsWith('data:') || path.startsWith('blob:') || path.startsWith('http')) {
+        continue;
+      }
+      try {
+        final f = File(path);
+        if (!await f.exists()) continue;
+        remap[path] = await _storeRestoredAttachment(_baseName(path), await f.readAsBytes());
+      } catch (e) {
+        debugPrint('FamilyVault: could not encrypt attachment: $e');
+      }
+    }
+    if (remap.isEmpty) return 0;
+    if (!identical(_dataKey, key)) return 0; // locked meanwhile: leave old files
+    _applyBundleMap(_replacePaths(_bundleMap(), remap) as Map<String, dynamic>);
+    await saveVaultBundle(); // vault points at the new files before old ones go
+    for (final old in remap.keys) {
+      await _deleteIfAppOwned(old);
+    }
+    return remap.length;
+  }
+
+  void _startAttachmentMigration() {
+    _attachmentMigration ??= encryptLegacyAttachments().then((_) {}).whenComplete(() => _attachmentMigration = null);
+  }
+
+  /// Completes once the background photo encryption started at unlock is done.
+  Future<void> get attachmentMigrationDone => _attachmentMigration ?? Future.value();
+
+  /// Seals a small piece of app state (for example the dead man's switch
+  /// settings) with the vault data key. Null while the vault is locked.
+  Future<String?> sealWithVaultKey(String plain, String context) async {
+    final key = _dataKey;
+    if (key == null) return null;
+    return VaultCrypto.encryptString(plain, key, context: context);
+  }
+
+  /// Opens what [sealWithVaultKey] produced. Null while locked; throws
+  /// [VaultCryptoException] if it was sealed by another vault or changed.
+  Future<String?> openWithVaultKey(String sealed, String context) async {
+    final key = _dataKey;
+    if (key == null) return null;
+    return VaultCrypto.decryptString(sealed, key, context: context);
   }
 
   static Object? _replacePaths(Object? node, Map<String, String> remap) {
@@ -1114,7 +1218,14 @@ class StorageService {
 
   static String _baseName(String path) {
     if (path.startsWith('data:') || path.startsWith('blob:')) return 'photo.jpg';
-    return path.split(RegExp(r'[\\/]')).last;
+    var name = path.split(RegExp(r'[\\/]')).last;
+    if (name.endsWith(encryptedAttachmentSuffix)) {
+      name = name.substring(0, name.length - encryptedAttachmentSuffix.length);
+      // Drop the "<uuid>_" prefix added when the file was kept.
+      final m = RegExp(r'^[0-9a-f-]{36}_(.+)$').firstMatch(name);
+      if (m != null) name = m.group(1)!;
+    }
+    return name;
   }
 
   static String _mimeFor(String name) {

@@ -64,7 +64,7 @@ settings, the app stays local-only and says so.
 - Unlocking the vault counts as a check-in by default.
 - Release is all-at-once when the grace period ends. No "trusted verifier" who must confirm first.
 - Recipients are matched by account or by the verified email they sign in with.
-- The switch config is stored in SharedPreferences (names, emails, record ids, no record contents). Should move inside the encrypted vault once the new storage lands.
+- The switch config (names, emails, record ids, no record contents) is stored in SharedPreferences encrypted with the vault data key (AES-256-GCM, key `dead_mans_switch_config_v2`). Plain v1 configs are migrated on the first load after unlock. It can only be read while the vault is unlocked.
 
 ## Follow-ups
 

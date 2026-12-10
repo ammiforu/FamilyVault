@@ -1,5 +1,3 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../models/insurance_policy.dart';
 import '../services/storage_service.dart';
+import '../widgets/vault_image.dart';
 import '../widgets/ledger.dart';
 
 class InsuranceScreen extends StatefulWidget {
@@ -278,7 +277,9 @@ class InsuranceScreen extends StatefulWidget {
                             label: Text(policyDocPath.isEmpty ? 'Attach policy document' : 'Policy document attached'),
                             onPressed: () async {
                               final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
-                              if (file != null) setModalState(() => policyDocPath = file.path);
+                              if (file == null) return;
+                              final kept = await StorageService.instance.keepAttachment(file);
+                              setModalState(() => policyDocPath = kept);
                             },
                           ),
                         ),
@@ -289,7 +290,9 @@ class InsuranceScreen extends StatefulWidget {
                             label: Text(claimDocPath.isEmpty ? 'Attach claim document' : 'Claim document attached'),
                             onPressed: () async {
                               final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
-                              if (file != null) setModalState(() => claimDocPath = file.path);
+                              if (file == null) return;
+                              final kept = await StorageService.instance.keepAttachment(file);
+                              setModalState(() => claimDocPath = kept);
                             },
                           ),
                         ),
@@ -509,9 +512,7 @@ class _InsuranceScreenState extends State<InsuranceScreen> {
                     padding: const EdgeInsets.only(right: 8),
                     child: Container(
                       decoration: BoxDecoration(border: Border.all(color: l.rule)),
-                      child: kIsWeb
-                          ? Image.network(path, height: 70, width: 100, fit: BoxFit.cover, errorBuilder: (_, _, _) => Text(label))
-                          : Image.file(File(path), height: 70, width: 100, fit: BoxFit.cover, errorBuilder: (_, _, _) => Text(label)),
+                      child: VaultImage(path, height: 70, width: 100, fallbackLabel: label),
                     ),
                   ),
             ],

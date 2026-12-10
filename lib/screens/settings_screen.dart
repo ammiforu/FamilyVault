@@ -4,6 +4,7 @@ import '../dead_mans_switch/switch_screen.dart';
 import 'package:flutter/services.dart';
 import '../models/vault_item.dart';
 import '../services/storage_service.dart';
+import '../dead_mans_switch/switch_controller.dart';
 import '../theme/app_theme.dart';
 import '../theme/appearance.dart';
 import 'family_sharing_screen.dart';
@@ -117,6 +118,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _lockNow() {
     StorageService.instance.clearSession();
+    SwitchController.instance.unload();
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => LockScreen(
         initialState: VaultSecurityState.passphrase,
