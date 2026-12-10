@@ -50,6 +50,10 @@ class WealthAccount {
   String assignedMember; // e.g. "Dad & Mom", "Emma College Fund"
   DateTime lastUpdated;
   String notes;
+  /// Set when balances come from a linked bank ([BankLink.id]).
+  String linkId;
+  /// The aggregator's id for this account, to match it on the next refresh.
+  String externalId;
 
   WealthAccount({
     required this.id,
@@ -62,9 +66,12 @@ class WealthAccount {
     this.assignedMember = 'Entire Family',
     DateTime? lastUpdated,
     this.notes = '',
+    this.linkId = '',
+    this.externalId = '',
   }) : lastUpdated = lastUpdated ?? DateTime.now();
 
   bool get isLiability => accountType.isLiability;
+  bool get isLinked => linkId.isNotEmpty;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -77,6 +84,8 @@ class WealthAccount {
     'assignedMember': assignedMember,
     'lastUpdated': lastUpdated.toIso8601String(),
     'notes': notes,
+    if (linkId.isNotEmpty) 'linkId': linkId,
+    if (externalId.isNotEmpty) 'externalId': externalId,
   };
 
   factory WealthAccount.fromJson(Map<String, dynamic> json) => WealthAccount(
@@ -95,5 +104,7 @@ class WealthAccount {
         ? DateTime.tryParse(json['lastUpdated'] as String) ?? DateTime.now()
         : DateTime.now(),
     notes: json['notes'] as String? ?? '',
+    linkId: json['linkId'] as String? ?? '',
+    externalId: json['externalId'] as String? ?? '',
   );
 }

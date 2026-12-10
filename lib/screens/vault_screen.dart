@@ -4,7 +4,10 @@ import '../models/vault_item.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ledger.dart';
+import '../sharing/shareables.dart';
+import 'family_sharing_screen.dart' show showShareSheet;
 import 'item_detail_screen.dart';
+import 'password_import_screen.dart';
 
 class VaultScreen extends StatefulWidget {
   const VaultScreen({super.key});
@@ -68,6 +71,11 @@ class _VaultScreenState extends State<VaultScreen> {
     if (res == true) setState(() {});
   }
 
+  Future<void> _importPasswords() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PasswordImportScreen()));
+    if (mounted) setState(() {});
+  }
+
   Widget _filter(String label, bool on, VoidCallback onTap) {
     final l = context.ledger;
     return InkWell(
@@ -97,6 +105,11 @@ class _VaultScreenState extends State<VaultScreen> {
           tooltip: _onlyFavorites ? 'Show all' : 'Show starred only',
           onPressed: () => setState(() => _onlyFavorites = !_onlyFavorites),
         ),
+        IconButton(
+          icon: const Icon(Icons.download_rounded),
+          tooltip: 'Import passwords from Chrome / Google',
+          onPressed: _importPasswords,
+        ),
         const SizedBox(width: 4),
         FilledButton(onPressed: _open, child: const Text('Add')),
       ],
@@ -124,6 +137,9 @@ class _VaultScreenState extends State<VaultScreen> {
           ]),
         ),
         const SizedBox(height: 8),
+        if (all.isEmpty)
+          EmptyNote('Saved passwords in Chrome? Bring them all in at once.',
+              actionLabel: 'Import from Google Password Manager', onAction: _importPasswords),
         if (items.isEmpty)
           EmptyNote(
             all.isEmpty ? 'Nothing here yet. Passwords, cards, IDs and wills go here.' : 'Nothing matches.',
@@ -186,6 +202,7 @@ class _VaultScreenState extends State<VaultScreen> {
             [
               small(isRevealed ? Icons.visibility_off_outlined : Icons.visibility_outlined, isRevealed ? 'Hide' : 'Show', () => _toggleReveal(item.id)),
               small(Icons.copy_rounded, 'Copy password', () => _copy(item.password, 'Password')),
+              small(Icons.share_outlined, 'Share with family', () => showShareSheet(context, Shareables.fromVaultItem(item))),
             ],
           ),
         if (item.notes.isNotEmpty)

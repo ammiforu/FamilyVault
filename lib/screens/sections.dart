@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../services/storage_service.dart';
 import 'backup_screen.dart';
+import 'bank_link_screen.dart';
 import 'bills_screen.dart';
+import 'credit_score_screen.dart';
 import 'emergency_screen.dart';
 import 'expiry_timeline_screen.dart';
 import 'family_view_screen.dart';
@@ -10,6 +12,7 @@ import 'health_screen.dart';
 import 'insurance_screen.dart';
 import 'maintenance_screen.dart';
 import 'password_generator_screen.dart';
+import 'password_import_screen.dart';
 import 'profile_screen.dart';
 import 'property_screen.dart';
 import 'spreadsheet_screen.dart';
@@ -35,6 +38,7 @@ final vaultSections = <VaultSection>[
   VaultSection('Documents & logins', 'IDs, deeds, passwords, notes', (_) => const VaultScreen(), count: (s) => s.items.length),
   VaultSection('Homes & land', 'Properties on a map, tax dates, values', (_) => const PropertyScreen(), count: (s) => s.properties.length),
   VaultSection('Money', 'Bank, investment and loan accounts', (_) => const WealthScreen(), count: (s) => s.wealthAccounts.length),
+  VaultSection('Credit scores', 'Scores and when to check again', (_) => const CreditScoreScreen(), count: (s) => s.latestCreditScores.length),
   VaultSection('Policies', 'Insurance and LIC, nominees, claims', (_) => const InsuranceScreen(), count: (s) => s.policies.length),
   VaultSection('Vehicles', 'Registration, insurance, service', (_) => const VehicleScreen(), count: (s) => s.vehicles.length),
   VaultSection(
@@ -52,6 +56,8 @@ final vaultSections = <VaultSection>[
 final toolSections = <VaultSection>[
   VaultSection('Everything that expires', 'One timeline of renewals', (_) => const ExpiryTimelineScreen()),
   VaultSection('What my family sees', 'Who can open which records', (_) => const FamilyViewScreen()),
+  VaultSection('Import passwords', 'From Chrome / Google Password Manager', (_) => const PasswordImportScreen()),
+  VaultSection('Link banks', 'Balances update themselves, read-only', (_) => const BankLinkScreen()),
   VaultSection('Import from a sheet', 'Google Sheets link or CSV', (_) => const SpreadsheetScreen()),
   VaultSection('Backup & restore', 'Encrypted .fvbackup files', (_) => const BackupScreen()),
   VaultSection('Password generator', 'Strong random passwords', (_) => const PasswordGeneratorScreen()),
