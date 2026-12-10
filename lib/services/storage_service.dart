@@ -60,6 +60,10 @@ class StorageService {
 
   SecretKey? _dataKey;
   bool _legacyMigrationPending = false;
+
+  /// Attachment paths in the last vault written to disk, so a photo that is
+  /// removed or replaced can have its encrypted file deleted after the save.
+  Set<String>? _savedAttachments;
   Future<void> _saveQueue = Future.value();
 
   List<VaultItem> get items => List.unmodifiable(_items);
@@ -422,6 +426,7 @@ class StorageService {
       final plain = await VaultCrypto.decryptString(encrypted, key, context: _vaultContext);
       _dataKey = key;
       _applyBundleMap(json.decode(plain) as Map<String, dynamic>);
+      _savedAttachments = _attachmentPaths();
       if (_members.isEmpty) await _initEmptyVault();
       _startAttachmentMigration();
       return true;
@@ -499,6 +504,7 @@ class StorageService {
   void clearSession() {
     _dataKey = null;
     _attachmentMigration = null;
+    _savedAttachments = null;
     _legacyMigrationPending = false;
     _items = [];
     _wealthAccounts = [];
@@ -576,6 +582,7 @@ class StorageService {
 
     final plainJson = await VaultCrypto.decryptString(encryptedContent, key, context: _vaultContext);
     _applyBundleMap(json.decode(plainJson) as Map<String, dynamic>);
+    _savedAttachments = _attachmentPaths();
     if (_members.isEmpty) await _initEmptyVault();
     _startAttachmentMigration();
   }
@@ -679,6 +686,7 @@ class StorageService {
   Future<void> _writeEncryptedBundle() async {
     final key = _dataKey;
     if (key == null) return; // locked: never write plaintext or an empty vault
+    final referenced = _attachmentPaths();
     final encryptedContent = await VaultCrypto.encryptString(
       json.encode(_bundleMap()),
       key,
@@ -692,6 +700,13 @@ class StorageService {
       final tmp = File('${file.path}.tmp');
       await tmp.writeAsString(encryptedContent, flush: true);
       await tmp.rename(file.path);
+      final before = _savedAttachments;
+      _savedAttachments = referenced;
+      if (before != null) {
+        for (final gone in before.difference(referenced)) {
+          await _deleteKeptFile(gone);
+        }
+      }
     }
   }
 
@@ -1279,6 +1294,56 @@ class StorageService {
   Future<int> encryptLegacyAttachments() async {
     final key = _dataKey;
     if (kIsWeb || key == null) return 0;
+    final startedAt = DateTime.now();
+    try {
+      return await _encryptLegacyAttachments(key);
+    } finally {
+      if (identical(_dataKey, key)) await removeUnusedAttachmentFiles(olderThan: startedAt);
+    }
+  }
+
+  /// Deletes encrypted files in the attachments folder that no record uses,
+  /// for example a photo picked for a form that was then cancelled. Files
+  /// written at or after [olderThan] are kept, so a photo being added right
+  /// now is safe. Returns how many files were deleted.
+  Future<int> removeUnusedAttachmentFiles({required DateTime olderThan}) async {
+    if (kIsWeb || _dataKey == null) return 0;
+    await _saveQueue; // the vault on disk must match what is in memory
+    final dir = await _attachmentsDir();
+    if (!await dir.exists()) return 0;
+    final used = {for (final p in _attachmentPaths()) File(p).absolute.path};
+    var removed = 0;
+    await for (final e in dir.list()) {
+      if (e is! File) continue;
+      final path = e.absolute.path;
+      final isOurs = path.endsWith(encryptedAttachmentSuffix) || path.endsWith('$encryptedAttachmentSuffix.tmp');
+      if (!isOurs || used.contains(path)) continue;
+      try {
+        if ((await e.lastModified()).isBefore(olderThan)) {
+          await e.delete();
+          removed++;
+        }
+      } catch (err) {
+        debugPrint('FamilyVault: could not remove unused attachment: $err');
+      }
+    }
+    return removed;
+  }
+
+  /// Deletes an encrypted file this app kept, once no record points at it.
+  Future<void> _deleteKeptFile(String path) async {
+    if (!isEncryptedAttachment(path) || _attachmentPaths().contains(path)) return;
+    try {
+      final dir = (await _attachmentsDir()).absolute.path;
+      final f = File(path).absolute;
+      if (!f.path.startsWith('$dir${Platform.pathSeparator}')) return;
+      if (await f.exists()) await f.delete();
+    } catch (e) {
+      debugPrint('FamilyVault: could not remove old attachment: $e');
+    }
+  }
+
+  Future<int> _encryptLegacyAttachments(SecretKey key) async {
     final remap = <String, String>{};
     for (final path in _attachmentPaths()) {
       if (isEncryptedAttachment(path) || path.startsWith('data:') || path.startsWith('blob:') || path.startsWith('http')) {

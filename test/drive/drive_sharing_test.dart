@@ -6,6 +6,8 @@ import 'package:family_vault/drive/drive_vault.dart';
 import 'package:family_vault/drive/family_cards.dart';
 import 'package:family_vault/sharing/sharing_crypto.dart';
 import 'package:family_vault/sharing/sharing_service.dart';
+import 'package:family_vault/services/sealed_prefs.dart';
+import 'package:family_vault/services/vault_crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,6 +38,9 @@ class Person {
 }
 
 void main() {
+  // Settings in prefs are sealed with the vault key; use a fixed test key.
+  setUpAll(() => SealedPrefs.sealer = KeyVaultSealer(VaultCrypto.importKey(List.filled(32, 9))));
+
   late Person ammi, ravi, sita;
   late Map<String, FakeDrive> world;
 

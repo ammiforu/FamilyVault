@@ -15,7 +15,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as hash;
-import 'package:shared_preferences/shared_preferences.dart';
+import '../services/sealed_prefs.dart';
 
 import '../sharing/sharing_crypto.dart';
 import '../sharing/sharing_service.dart' show SharedPayload;
@@ -74,7 +74,9 @@ class DriveSharingService {
 
   static const sharesName = 'shares';
   static const indexName = 'index.json';
-  static const _prefsKey = 'drive_shared_by_me_v1';
+  static const _prefsKey = 'drive_shared_by_me_v2';
+  static const _legacyPrefsKey = 'drive_shared_by_me_v1';
+  static const _prefsContext = 'FamilyVault/drive-shared-by-me/v2';
 
   static String emailHash(String email) =>
       hash.sha256.convert(utf8.encode('familyvault-share:${email.trim().toLowerCase()}')).toString();
@@ -103,8 +105,7 @@ class DriveSharingService {
   // ------------------------------------------------------------ sharing
 
   Future<Map<String, _SharedByMeEntry>> _loadMine() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_prefsKey);
+    final raw = await SealedPrefs.read(_prefsKey, _prefsContext, legacyKey: _legacyPrefsKey);
     if (raw == null) return {};
     return {
       for (final e in (jsonDecode(raw) as Map<String, dynamic>).entries)
@@ -113,8 +114,7 @@ class DriveSharingService {
   }
 
   Future<void> _saveMine(Map<String, _SharedByMeEntry> m) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsKey, jsonEncode({for (final e in m.entries) e.key: e.value.toJson()}));
+    await SealedPrefs.write(_prefsKey, _prefsContext, jsonEncode({for (final e in m.entries) e.key: e.value.toJson()}));
   }
 
   /// Emails this record is currently shared with.

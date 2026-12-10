@@ -12,8 +12,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/sealed_prefs.dart';
 import '../sharing/sharing_crypto.dart';
 import 'drive_vault.dart';
 
@@ -80,21 +80,22 @@ class FamilyCard {
   Future<String> safetyCode() => SharingCrypto.safetyCode(publicKey);
 }
 
-/// Cards from other people, kept on this device. Public information only.
+/// Cards from other people, kept on this device, encrypted with the vault
+/// key (they name family members and their emails). Plain lists saved by
+/// older versions are encrypted on first read.
 class FamilyCardStore {
-  static const _key = 'family_cards_v1';
+  static const _key = 'family_cards_v2';
+  static const _legacyKey = 'family_cards_v1';
+  static const _context = 'FamilyVault/family-cards/v2';
 
   Future<List<FamilyCard>> all() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key);
+    final raw = await SealedPrefs.read(_key, _context, legacyKey: _legacyKey);
     if (raw == null) return [];
     return [for (final j in jsonDecode(raw) as List<dynamic>) FamilyCard.fromJson(j as Map<String, dynamic>)];
   }
 
-  Future<void> _save(List<FamilyCard> cards) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key, jsonEncode([for (final c in cards) c.toJson()]));
-  }
+  Future<void> _save(List<FamilyCard> cards) =>
+      SealedPrefs.write(_key, _context, jsonEncode([for (final c in cards) c.toJson()]));
 
   /// Adds a card, replacing any earlier card for the same email.
   Future<void> add(FamilyCard card) async {
