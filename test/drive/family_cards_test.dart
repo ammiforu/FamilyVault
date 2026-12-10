@@ -11,6 +11,8 @@ import 'package:family_vault/drive/drive_vault.dart';
 import 'package:family_vault/drive/family_cards.dart';
 import 'package:family_vault/drive/release_opener.dart';
 import 'package:family_vault/sharing/sharing_crypto.dart';
+import 'package:family_vault/services/sealed_prefs.dart';
+import 'package:family_vault/services/vault_crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,6 +21,9 @@ import 'fake_drive.dart';
 final fast = SharingCrypto(argon2: const Argon2Params(memoryKiB: 64, iterations: 1, parallelism: 1));
 
 void main() {
+  // Settings in prefs are sealed with the vault key; use a fixed test key.
+  setUpAll(() => SealedPrefs.sealer = KeyVaultSealer(VaultCrypto.importKey(List.filled(32, 9))));
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('FamilyCard', () {

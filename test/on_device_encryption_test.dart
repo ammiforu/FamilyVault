@@ -2,10 +2,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cross_file/cross_file.dart';
+
+import 'dart:typed_data';
+
 import 'package:family_vault/dead_mans_switch/switch_controller.dart';
+import 'package:family_vault/drive/family_cards.dart';
 import 'package:family_vault/dead_mans_switch/switch_models.dart';
 import 'package:family_vault/models/vault_item.dart';
 import 'package:family_vault/models/warranty_receipt.dart';
+import 'package:family_vault/services/sealed_prefs.dart';
 import 'package:family_vault/services/storage_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -215,6 +220,102 @@ void main() {
       c.unload();
       expect(c.isLoaded, isFalse);
       expect(c.config.contacts, isEmpty);
+    });
+  });
+
+  group('removed photos', () {
+    Future<String> keep(String marker) async {
+      final f = File('${cache.path}/$marker.jpg')..writeAsBytesSync(photoBytes(marker));
+      return storage.keepAttachment(XFile(f.path));
+    }
+
+    test('removing or replacing a photo deletes its encrypted file after the save', () async {
+      await storage.createVault(pass);
+      final first = await keep('FIRST');
+      await storage.addItem(
+        VaultItem(id: '1', title: 'Deed', category: VaultCategory.values.first, attachmentPath: first),
+      );
+
+      final second = await keep('SECOND');
+      final item = storage.items.single;
+      await storage.updateItem(VaultItem(id: '1', title: item.title, category: item.category, attachmentPath: second));
+      expect(File(first).existsSync(), isFalse);
+      expect(File(second).existsSync(), isTrue);
+
+      await storage.deleteItem('1');
+      expect(File(second).existsSync(), isFalse);
+    });
+
+    test('a photo shared by two records stays until neither uses it', () async {
+      await storage.createVault(pass);
+      final shared = await keep('SHARED');
+      await storage.addItem(
+        VaultItem(id: '1', title: 'A', category: VaultCategory.values.first, attachmentPath: shared),
+      );
+      await storage.addItem(
+        VaultItem(id: '2', title: 'B', category: VaultCategory.values.first, attachmentPath: shared),
+      );
+      await storage.deleteItem('1');
+      expect(File(shared).existsSync(), isTrue);
+      await storage.deleteItem('2');
+      expect(File(shared).existsSync(), isFalse);
+    });
+
+    test('photos from a cancelled form are cleaned up at the next unlock', () async {
+      await storage.createVault(pass);
+      final used = await keep('USED');
+      await storage.addItem(VaultItem(id: '1', title: 'A', category: VaultCategory.values.first, attachmentPath: used));
+      final abandoned = await keep('ABANDONED'); // picked, form cancelled
+
+      storage.clearSession();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect((await storage.unlock(pass)).ok, isTrue);
+      await storage.attachmentMigrationDone;
+
+      expect(File(used).existsSync(), isTrue);
+      expect(File(abandoned).existsSync(), isFalse);
+      expect(await storage.readAttachment(used), photoBytes('USED'));
+    });
+
+    test('a photo being added during the cleanup is kept', () async {
+      await storage.createVault(pass);
+      final fresh = await keep('FRESH');
+      expect(
+        await storage.removeUnusedAttachmentFiles(olderThan: DateTime.now().subtract(const Duration(minutes: 1))),
+        0,
+      );
+      expect(File(fresh).existsSync(), isTrue);
+    });
+  });
+
+  group('family cards', () {
+    setUp(() => SealedPrefs.sealer = const StorageVaultSealer());
+
+    final card = FamilyCard(
+      name: 'Ravi Kumar',
+      email: 'ravi.secret@example.com',
+      publicKey: Uint8List.fromList(List.filled(32, 7)),
+    );
+
+    test('are stored encrypted, and old plain lists are migrated', () async {
+      await storage.createVault(pass);
+      SharedPreferences.setMockInitialValues({
+        'family_cards_v1': jsonEncode([card.toJson()]),
+      });
+      final store = FamilyCardStore();
+      expect((await store.all()).single.email, 'ravi.secret@example.com');
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('family_cards_v1'), isNull);
+      final raw = prefs.getString('family_cards_v2')!;
+      expect(raw.contains('ravi'), isFalse);
+
+      await store.add(FamilyCard(name: 'Sita', email: 'sita@example.com', publicKey: card.publicKey));
+      expect(prefs.getString('family_cards_v2')!.contains('sita'), isFalse);
+      expect((await store.all()).map((c) => c.email), containsAll(['ravi.secret@example.com', 'sita@example.com']));
+
+      storage.clearSession();
+      await expectLater(store.all(), throwsA(isA<VaultLockedException>()));
     });
   });
 }
