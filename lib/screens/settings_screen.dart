@@ -9,6 +9,8 @@ import '../theme/app_theme.dart';
 import '../theme/appearance.dart';
 import 'family_sharing_screen.dart';
 import 'lock_screen.dart';
+import 'recovery_code_screen.dart';
+import '../drive/drive_status.dart';
 
 class SettingsScreen extends StatefulWidget {
   final VoidCallback onThemeToggle;
@@ -26,6 +28,30 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late bool _isDarkMode = widget.isDarkMode;
+
+  Future<void> _newRecoveryCode() async {
+    final storage = StorageService.instance;
+    final had = await storage.hasRecoveryCode();
+    if (!mounted) return;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(had ? 'Make a new recovery code?' : 'Make a recovery code?'),
+        content: Text(had
+            ? 'Your old code stops working on this phone. Backups already in Google Drive still open with the old code, so keep it until the next backup.'
+            : 'You will see a code to print or write down. It opens your vault if you forget your passphrase or get a new phone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Make code')),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+    final code = await storage.makeNewRecoveryCode();
+    DriveAutoBackup.maybeRun(force: true); // so Drive backups use the new code
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RecoveryCodeScreen(code: code)));
+  }
 
   void _changePassphraseDialog() {
     final oldCtrl = TextEditingController();
@@ -93,6 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         return;
                       }
                       Navigator.of(ctx).pop();
+                      DriveAutoBackup.maybeRun(force: true); // new backups open with the new passphrase
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('Vault passphrase updated.'), behavior: SnackBarBehavior.floating),
                       );
@@ -278,6 +305,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   subtitle: const Text('Re-protects your vault key; data stays as is'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: _changePassphraseDialog,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.key_outlined),
+                  title: const Text('Recovery code'),
+                  subtitle: const Text('Opens your vault if you forget your passphrase. Make a new one to print'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: _newRecoveryCode,
                 ),
                 const Divider(height: 1),
                 ListTile(

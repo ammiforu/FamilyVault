@@ -47,7 +47,7 @@ class PhoneSettings extends StatelessWidget {
             title: const Text('Open with fingerprint'),
             subtitle: Text(
               BiometricUnlock.supported
-                  ? 'Your passphrase is still needed if the fingerprint fails. Keep it written down.'
+                  ? 'Your passphrase or recovery code opens the vault if the fingerprint fails.'
                   : 'Works in the Android app.',
               style: note,
             ),

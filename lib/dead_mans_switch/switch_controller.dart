@@ -6,11 +6,15 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../services/storage_service.dart';
+import '../services/sealed_prefs.dart';
+import '../services/storage_service.dart' show VaultCryptoException;
+
 import 'release_builder.dart';
 import 'switch_backend.dart';
 import 'switch_engine.dart';
 import 'switch_models.dart';
+
+export '../services/sealed_prefs.dart' show VaultLockedException, VaultSealer;
 
 /// Where the config is saved. Swappable for tests.
 abstract class SwitchConfigStore {
@@ -25,65 +29,34 @@ abstract class SwitchConfigStore {
 /// Older versions saved it as plain JSON under [legacyKey]; the first load
 /// after unlock moves it into the encrypted form and deletes the plain copy.
 class PrefsSwitchConfigStore implements SwitchConfigStore {
-  PrefsSwitchConfigStore({VaultSealer? sealer}) : sealer = sealer ?? const StorageVaultSealer();
+  PrefsSwitchConfigStore({this.sealer});
 
   static const key = 'dead_mans_switch_config_v2';
   static const legacyKey = 'dead_mans_switch_config_v1';
   static const context = 'FamilyVault/dead-mans-switch/config/v2';
 
-  final VaultSealer sealer;
+  /// Null uses [SealedPrefs.sealer] (the open vault's key).
+  final VaultSealer? sealer;
 
   @override
   Future<SwitchConfig?> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final sealed = prefs.getString(key);
-    if (sealed != null && sealed.isNotEmpty) {
-      final plain = await sealer.open(sealed, context);
-      if (plain == null) throw const VaultLockedException();
-      return SwitchConfig.fromJson(json.decode(plain) as Map<String, dynamic>);
-    }
     final legacy = prefs.getString(legacyKey);
-    if (legacy == null || legacy.isEmpty) return null;
-    SwitchConfig config;
-    try {
-      config = SwitchConfig.fromJson(json.decode(legacy) as Map<String, dynamic>);
-    } catch (_) {
-      return null;
+    if ((prefs.getString(key) ?? '').isEmpty && legacy != null && legacy.isNotEmpty) {
+      try {
+        json.decode(legacy);
+      } catch (_) {
+        return null; // damaged old settings: start fresh
+      }
     }
-    await save(config); // encrypted copy first, then drop the plain one
-    await prefs.remove(legacyKey);
-    return config;
+    final plain = await SealedPrefs.read(key, context, legacyKey: legacyKey, using: sealer);
+    if (plain == null) return null;
+    return SwitchConfig.fromJson(json.decode(plain) as Map<String, dynamic>);
   }
 
   @override
-  Future<void> save(SwitchConfig config) async {
-    final sealed = await sealer.seal(json.encode(config.toJson()), context);
-    if (sealed == null) throw const VaultLockedException();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(key, sealed);
-  }
-}
-
-/// Thrown when the switch settings are read or written while the vault is
-/// locked: they are encrypted with the vault key.
-class VaultLockedException implements Exception {
-  const VaultLockedException();
-  @override
-  String toString() => 'The vault is locked';
-}
-
-/// Encrypts small strings with the vault key. Returns null while locked.
-abstract class VaultSealer {
-  Future<String?> seal(String plain, String context);
-  Future<String?> open(String sealed, String context);
-}
-
-class StorageVaultSealer implements VaultSealer {
-  const StorageVaultSealer();
-  @override
-  Future<String?> seal(String plain, String context) => StorageService.instance.sealWithVaultKey(plain, context);
-  @override
-  Future<String?> open(String sealed, String context) => StorageService.instance.openWithVaultKey(sealed, context);
+  Future<void> save(SwitchConfig config) =>
+      SealedPrefs.write(key, context, json.encode(config.toJson()), using: sealer);
 }
 
 class MemorySwitchConfigStore implements SwitchConfigStore {

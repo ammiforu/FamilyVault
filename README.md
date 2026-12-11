@@ -26,7 +26,7 @@ The app was redesigned as a "ledger": paper, ink and a single wax-seal accent, i
 - **Sharing and the dead man's switch are optional.** When you turn them on, the app talks to a Supabase server that *you* host. It only ever uploads records that are already encrypted on your device, so the server stores ciphertext it cannot read.
 - **What the server does see:** the email addresses you sign in and invite with, who is in your family, who a record is shared with, a record's type, and when you last checked in. It never sees record contents or your passphrases.
 - **Some lookups use public web services.** Address search, map tiles, VIN decoding, exchange rates and the optional valuations send the address, VIN or currency you look up to those services (listed below). Nothing else from the vault is sent.
-- **Photos and switch settings are encrypted too.** Photos you attach (documents, receipts, policies) are saved on the device as AES-256-GCM encrypted files under the vault key, and only decrypted in memory to show them. The dead man's switch settings (trusted people, chosen records) are encrypted the same way. Plain photos and settings saved by older versions are encrypted automatically the next time you unlock, and the plain copies in the app's folders are deleted. On the web build photos are kept inside the encrypted vault itself.
+- **Photos and settings are encrypted too.** Photos you attach (documents, receipts, policies) are saved on the device as AES-256-GCM encrypted files under the vault key, and only decrypted in memory to show them. When you remove a photo its file is deleted. The dead man's switch settings, family cards and the list of what you shared through Google Drive are encrypted the same way. Plain photos and settings saved by older versions are encrypted automatically the next time you unlock, and the plain copies in the app's folders are deleted. On the web build photos are kept inside the encrypted vault itself.
 
 ---
 
@@ -36,7 +36,8 @@ The app was redesigned as a "ledger": paper, ink and a single wax-seal accent, i
 - **Real encryption.** Records are encrypted with **AES-256-GCM** under a random vault key. That key is protected by your passphrase through **Argon2id** (19 MiB, 2 passes).
 - **Passphrase lock with lockout.** After 5 wrong passphrases the app waits 30 seconds, doubling each time up to 1 hour.
 - **Upgrade from old PIN vaults.** Vaults from older versions that used a 4–6 digit PIN are re-encrypted on first unlock.
-- **Encrypted backups.** Export a `.fvbackup` file holding all records *and* attached photos, encrypted with AES-256-GCM under a separate backup password. Keep it in Google Drive or anywhere you like, and restore it on any device with that password.
+- **Encrypted backups.** Backups to your own Google Drive hold all records *and* attached photos, encrypted with AES-256-GCM under the vault key, and open on a new phone with your passphrase or your printed recovery code. You can also export a `.fvbackup` file under its own password.
+- **Easy unlock.** Fingerprint or face every day on Android; the passphrase only at setup and as a fallback; a printable recovery code if you ever forget it.
 - **Your own Google Drive, no server.** Connect Google Drive to keep encrypted backups, family sharing and the dead man's switch in your own Drive. See [docs/GOOGLE_DRIVE.md](docs/GOOGLE_DRIVE.md).
 - **Starts empty.** No sample data, no tracking, no API keys in the code.
 
@@ -68,7 +69,7 @@ The app was redesigned as a "ledger": paper, ink and a single wax-seal accent, i
 
 ### Family sharing (optional)
 - Sign in with an emailed 6-digit code, create a family and invite people by email.
-- Each person gets their own key pair (X25519). Their private key is backed up under a separate **sharing passphrase**, so it can be restored on a new phone.
+- Each person gets their own key pair (X25519). On a server their private key is backed up under a separate **sharing passphrase**; with Google Drive it is protected by the vault key, so no extra passphrase is needed.
 - Shared records are encrypted with AES-256-GCM, and the record key is sealed separately for each person you share with. The server stores only ciphertext.
 - Share documents & logins and properties today. Shared records appear read-only under "Shared with me".
 - Details: [docs/SHARING.md](docs/SHARING.md).
