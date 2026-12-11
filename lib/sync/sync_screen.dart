@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../drive/google_drive_account.dart';
-import '../drive/passphrase_dialog.dart';
 import '../services/storage_service.dart';
 import '../services/vault_crypto.dart';
 import '../theme/app_theme.dart';
@@ -36,7 +35,7 @@ class _SyncScreenState extends State<SyncScreen> {
     if (pass == null) {
       final exists = await sync.remoteExists();
       if (!mounted) return;
-      pass = await askSharingPassphrase(context, create: !exists);
+      pass = await _askPassphrase(context, create: !exists);
       if (pass == null) return;
     }
     setState(() {
@@ -139,4 +138,54 @@ class _SyncScreenState extends State<SyncScreen> {
       ],
     );
   }
+}
+
+/// Asks for the sync passphrase; twice when starting sync for the first time.
+Future<String?> _askPassphrase(BuildContext context, {required bool create}) {
+  final a = TextEditingController();
+  final b = TextEditingController();
+  var error = '';
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) => AlertDialog(
+        title: Text(create ? 'Choose a sync passphrase' : 'Sync passphrase'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(
+            create
+                ? 'It protects the synced copy in your Google Drive. Use the same one on every phone. At least 10 characters.'
+                : 'Enter the passphrase you chose when you started syncing.',
+            style: const TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: a,
+            obscureText: true,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Sync passphrase', border: OutlineInputBorder()),
+          ),
+          if (create) ...[
+            const SizedBox(height: 10),
+            TextField(controller: b, obscureText: true, decoration: const InputDecoration(labelText: 'Confirm', border: OutlineInputBorder())),
+          ],
+          if (error.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(error, style: TextStyle(color: Theme.of(ctx).colorScheme.error, fontSize: 13)),
+          ],
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              if (create && a.text.length < 10) return setState(() => error = 'Use at least 10 characters.');
+              if (create && a.text != b.text) return setState(() => error = 'The passphrases do not match.');
+              if (a.text.isEmpty) return;
+              Navigator.pop(ctx, a.text);
+            },
+            child: Text(create ? 'Start syncing' : 'Continue'),
+          ),
+        ],
+      ),
+    ),
+  );
 }

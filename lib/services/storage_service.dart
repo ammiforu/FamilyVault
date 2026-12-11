@@ -1628,11 +1628,13 @@ class StorageService {
     await _saveQueue; // the vault on disk must match what is in memory
     final dir = await _attachmentsDir();
     if (!await dir.exists()) return 0;
-    final used = {for (final p in _attachmentPaths()) File(p).absolute.path};
+    // One separator style: Windows paths can mix '/' and '\\'.
+    String norm(String p) => p.replaceAll('\\', '/');
+    final used = {for (final p in _attachmentPaths()) norm(File(p).absolute.path)};
     var removed = 0;
     await for (final e in dir.list()) {
       if (e is! File) continue;
-      final path = e.absolute.path;
+      final path = norm(e.absolute.path);
       final isOurs = path.endsWith(encryptedAttachmentSuffix) || path.endsWith('$encryptedAttachmentSuffix.tmp');
       if (!isOurs || used.contains(path)) continue;
       try {
@@ -1653,9 +1655,11 @@ class StorageService {
   Future<void> _deleteKeptFile(String path) async {
     if (!isEncryptedAttachment(path) || _attachmentPaths().contains(path)) return;
     try {
-      final dir = (await _attachmentsDir()).absolute.path;
+      // One separator style: Windows paths can mix '/' and '\\'.
+      String norm(String p) => p.replaceAll('\\', '/');
+      final dir = norm((await _attachmentsDir()).absolute.path);
       final f = File(path).absolute;
-      if (!f.path.startsWith('$dir${Platform.pathSeparator}')) return;
+      if (!norm(f.path).startsWith('$dir/')) return;
       if (await f.exists()) await f.delete();
     } catch (e) {
       debugPrint('FamilyVault: could not remove old attachment: $e');
