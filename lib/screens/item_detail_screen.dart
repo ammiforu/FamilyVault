@@ -9,6 +9,8 @@ import 'package:uuid/uuid.dart';
 import '../models/vault_item.dart';
 import '../services/storage_service.dart';
 import '../widgets/vault_image.dart';
+import '../widgets/totp_code.dart';
+import '../services/totp.dart';
 import '../sharing/shareables.dart';
 import 'family_sharing_screen.dart';
 
@@ -33,6 +35,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
   late TextEditingController _usernameController;
   late TextEditingController _passwordController;
   late TextEditingController _urlController;
+  late TextEditingController _totpController;
   late TextEditingController _assignedMemberController;
   late TextEditingController _expiryDateController;
   late TextEditingController _notesController;
@@ -52,6 +55,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     _usernameController = TextEditingController(text: item?.username ?? '');
     _passwordController = TextEditingController(text: item?.password ?? '');
     _urlController = TextEditingController(text: item?.url ?? '');
+    _totpController = TextEditingController(text: item?.totpSecret ?? '');
     _assignedMemberController = TextEditingController(text: item?.assignedMember ?? 'Entire Family');
     _expiryDateController = TextEditingController(text: item?.expiryDate ?? '');
     _notesController = TextEditingController(text: item?.notes ?? '');
@@ -135,6 +139,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     _usernameController.dispose();
     _passwordController.dispose();
     _urlController.dispose();
+    _totpController.dispose();
     _assignedMemberController.dispose();
     _expiryDateController.dispose();
     _notesController.dispose();
@@ -174,6 +179,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       category: _selectedCategory,
       username: _usernameController.text.trim(),
       password: _passwordController.text.trim(),
+      totpSecret: _totpController.text.trim(),
       url: _urlController.text.trim(),
       assignedMember: _assignedMemberController.text.trim().isEmpty
           ? 'Entire Family'
@@ -347,6 +353,25 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
               ),
             ),
             const SizedBox(height: 16),
+
+            // 2-step code (logins only)
+            if (_selectedCategory == VaultCategory.login) ...[
+              TextFormField(
+                controller: _totpController,
+                onChanged: (_) => setState(() {}),
+                autocorrect: false,
+                enableSuggestions: false,
+                validator: (v) => (v == null || v.trim().isEmpty || Totp.parse(v) != null) ? null : 'Not a valid 2-step key',
+                decoration: const InputDecoration(
+                  labelText: '2-step key (optional)',
+                  helperText: 'The setup key or otpauth:// link a site gives you. Codes are made here, offline.',
+                  prefixIcon: Icon(Icons.timer_outlined),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (_totpController.text.trim().isNotEmpty && Totp.parse(_totpController.text) != null) TotpCode(secret: _totpController.text),
+              const SizedBox(height: 16),
+            ],
 
             // URL or Location
             TextFormField(

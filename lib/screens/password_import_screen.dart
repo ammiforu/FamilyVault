@@ -25,6 +25,7 @@ class _PasswordImportScreenState extends State<PasswordImportScreen> {
   final Set<VaultItem> _skip = {};
   bool _updateChanged = true;
   String? _error;
+  String? _source;
   int? _imported;
   bool _busy = false;
 
@@ -41,6 +42,7 @@ class _PasswordImportScreenState extends State<PasswordImportScreen> {
     if (files.isEmpty) return;
     try {
       final text = utf8.decode(await files.first.readAsBytes(), allowMalformed: true);
+      _source = PasswordImport.detect(text);
       final items = PasswordImport.parse(text);
       final plan = PasswordImport.plan(items, StorageService.instance.items);
       setState(() {
@@ -78,7 +80,7 @@ class _PasswordImportScreenState extends State<PasswordImportScreen> {
     final l = context.ledger;
     return LedgerPage(
       title: 'Import passwords',
-      kicker: 'FROM GOOGLE PASSWORD MANAGER · CHROME',
+      kicker: 'FROM CHROME, BITWARDEN, 1PASSWORD, LASTPASS',
       children: [
         const SizedBox(height: 8),
         Text(
@@ -102,15 +104,18 @@ class _PasswordImportScreenState extends State<PasswordImportScreen> {
           ),
         ),
         const SectionHead('2. Pick the file'),
-        Text('Exports from Firefox, Safari, Edge, Bitwarden, 1Password and LastPass work too.',
-            style: TextStyle(fontSize: 13, color: l.muted)),
+        Text(
+          'Also reads exports from Bitwarden (.csv or unencrypted .json), 1Password (.csv), LastPass (.csv), Firefox, Safari and Edge. '
+          '2-step keys come across too, so your codes keep working. Secure notes and cards are kept as notes and cards.',
+          style: TextStyle(fontSize: 13, color: l.muted, height: 1.4),
+        ),
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
           child: FilledButton.icon(
             onPressed: _busy ? null : _pick,
             icon: const Icon(Icons.file_open_outlined, size: 18),
-            label: const Text('Choose .csv file'),
+            label: const Text('Choose the exported file'),
           ),
         ),
         if (_error != null) ...[
@@ -128,6 +133,7 @@ class _PasswordImportScreenState extends State<PasswordImportScreen> {
     final chosen = plan.fresh.length - _skip.length;
     return [
       const SizedBox(height: 16),
+      if (_source != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: MonoLabel('${_source!.toUpperCase()} FILE', color: l.muted)),
       FigureStrip([
         ('New', '${plan.fresh.length}', l.moss),
         ('Changed', '${plan.changed.length}', plan.changed.isEmpty ? null : l.ochre),

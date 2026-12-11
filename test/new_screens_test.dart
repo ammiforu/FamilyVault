@@ -50,7 +50,7 @@ void main() {
     await t.runAsync(() => storage.createVault('maple river lantern'));
     await show(t, const PasswordImportScreen());
     expect(find.text('Open Google Password Manager'), findsOneWidget);
-    expect(find.text('Choose .csv file'), findsOneWidget);
+    expect(find.text('Choose the exported file'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

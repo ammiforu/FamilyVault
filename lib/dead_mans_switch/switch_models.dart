@@ -149,6 +149,10 @@ class SwitchPolicy {
   /// Count opening the vault as a check-in.
   bool unlockCountsAsCheckIn;
 
+  /// How long you have to say no when a trusted person asks for access now.
+  /// Null means requests are off.
+  Duration? emergencyWait;
+
   DateTime? lastCheckIn;
   DateTime? triggeredAt;
   DateTime? releasedAt;
@@ -160,6 +164,7 @@ class SwitchPolicy {
     List<Duration>? reminderLeadTimes,
     this.graceReminderEvery = const Duration(days: 1),
     this.unlockCountsAsCheckIn = true,
+    this.emergencyWait,
     this.lastCheckIn,
     this.triggeredAt,
     this.releasedAt,
@@ -177,6 +182,7 @@ class SwitchPolicy {
         'reminderLeadHours': reminderLeadTimes.map((d) => d.inHours).toList(),
         'graceReminderEveryHours': graceReminderEvery.inHours,
         'unlockCountsAsCheckIn': unlockCountsAsCheckIn,
+        'emergencyWaitHours': emergencyWait?.inHours,
         'lastCheckIn': lastCheckIn?.toUtc().toIso8601String(),
         'triggeredAt': triggeredAt?.toUtc().toIso8601String(),
         'releasedAt': releasedAt?.toUtc().toIso8601String(),
@@ -193,6 +199,7 @@ class SwitchPolicy {
         graceReminderEvery:
             Duration(hours: j['graceReminderEveryHours'] as int? ?? 24),
         unlockCountsAsCheckIn: j['unlockCountsAsCheckIn'] as bool? ?? true,
+        emergencyWait: j['emergencyWaitHours'] is int ? Duration(hours: j['emergencyWaitHours'] as int) : null,
         lastCheckIn: _date(j['lastCheckIn']),
         triggeredAt: _date(j['triggeredAt']),
         releasedAt: _date(j['releasedAt']),
@@ -243,6 +250,10 @@ class SwitchConfig {
     }
     if (policy.gracePeriod < SwitchPolicy.minGrace) {
       problems.add('Grace period must be at least 1 day.');
+    }
+    final ew = policy.emergencyWait;
+    if (ew != null && (ew < const Duration(days: 1) || ew > const Duration(days: 30))) {
+      problems.add('The time you have to say no to an access request must be 1 to 30 days.');
     }
     if (contacts.isEmpty) {
       problems.add('Add at least one trusted person.');

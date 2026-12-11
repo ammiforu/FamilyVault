@@ -8,6 +8,7 @@ import '../screens/property_screen.dart';
 import '../screens/vehicle_screen.dart';
 import '../screens/warranty_screen.dart';
 import '../screens/wealth_screen.dart';
+import '../scanner/scan_document_screen.dart';
 
 class QuickAddMenu {
   static Future<bool> show(BuildContext context) async {
@@ -19,6 +20,7 @@ class QuickAddMenu {
         final l = ctx.ledger;
         const items = [
           ('snap', 'Snap a document', 'Take a photo of a paper, card or ID'),
+          ('scan', 'Scan pages to a PDF', 'Several pages in one encrypted PDF'),
           ('property', 'A home or land', 'Address, value, tax date'),
           ('bank', 'A bank or investment account', 'Balances, loans, cards'),
           ('insurance', 'An insurance or LIC policy', 'Policy, agent, nominee'),
@@ -89,6 +91,8 @@ class QuickAddMenu {
         return await InsuranceScreen.showAddPolicySheet(context);
       case 'bill':
         return await BillsScreen.showAddBillSheet(context);
+      case 'scan':
+        return await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const ScanDocumentScreen())) ?? false;
       case 'snap':
         return await Navigator.of(context).push<bool>(
               MaterialPageRoute(

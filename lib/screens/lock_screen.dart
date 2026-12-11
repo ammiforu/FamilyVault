@@ -14,11 +14,15 @@ class LockScreen extends StatefulWidget {
   final VoidCallback? onThemeToggle;
   final bool isDarkMode;
 
+  /// What to show once unlocked. Normally the whole app; autofill passes its picker.
+  final WidgetBuilder? afterUnlock;
+
   const LockScreen({
     super.key,
     this.initialState,
     this.onThemeToggle,
     this.isDarkMode = true,
+    this.afterUnlock,
   });
 
   @override
@@ -102,6 +106,10 @@ class _LockScreenState extends State<LockScreen> {
   }
 
   void _openVault() {
+    if (widget.afterUnlock != null) {
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: widget.afterUnlock!));
+      return;
+    }
     Reminders.instance.scheduleSoon();
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(

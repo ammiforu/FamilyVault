@@ -30,11 +30,10 @@ class WarrantyReceipt {
   });
 
   DateTime get warrantyExpiryDate {
-    return DateTime(
-      purchaseDate.year,
-      purchaseDate.month + warrantyPeriodMonths,
-      purchaseDate.day,
-    );
+    // Clamp the day so Jan 31 + 1 month is Feb 28, not Mar 3.
+    final first = DateTime(purchaseDate.year, purchaseDate.month + warrantyPeriodMonths, 1);
+    final lastDay = DateTime(first.year, first.month + 1, 0).day;
+    return DateTime(first.year, first.month, purchaseDate.day > lastDay ? lastDay : purchaseDate.day);
   }
 
   int get daysUntilWarrantyExpires {

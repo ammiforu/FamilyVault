@@ -88,14 +88,17 @@ class Reminders extends ValueNotifier<bool> {
     DateTime now,
   ) {
     final out = <PlannedReminder>[];
+    final seen = <int>{};
     for (final e in expiries) {
       for (final lead in leadDays) {
         final day = DateTime(e.date.year, e.date.month, e.date.day).subtract(Duration(days: lead));
         final when = DateTime(day.year, day.month, day.day, 9);
         if (!when.isAfter(now)) continue;
         final phrase = lead == 1 ? 'tomorrow' : 'in $lead days';
+        final id = Object.hash(e.title, e.date.millisecondsSinceEpoch, lead) & 0x7fffffff;
+        if (!seen.add(id)) continue; // same item listed twice: one reminder
         out.add(PlannedReminder(
-          Object.hash(e.title, e.date.millisecondsSinceEpoch, lead) & 0x7fffffff,
+          id,
           when,
           '${e.title} is due $phrase',
           e.subtitle.isEmpty ? e.category : '${e.category} · ${e.subtitle}',

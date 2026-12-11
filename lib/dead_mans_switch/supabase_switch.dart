@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../sharing/sharing_crypto.dart';
 import '../sharing/supabase_sharing_backend.dart';
+import 'emergency_access.dart';
 import 'release_builder.dart';
 import 'switch_backend.dart';
 import 'switch_controller.dart';
@@ -58,7 +59,7 @@ class SharingReleaseSealer implements ReleaseSealer {
   }
 }
 
-class SupabaseSwitchBackend implements SwitchBackend {
+class SupabaseSwitchBackend implements SwitchBackend, EmergencyBackend {
   SupabaseClient get _db => Supabase.instance.client;
 
   bool get _ready {
@@ -86,6 +87,7 @@ class SupabaseSwitchBackend implements SwitchBackend {
       'grace_period': _interval(p.gracePeriod),
       'reminder_leads': p.reminderLeadTimes.map(_interval).toList(),
       'grace_reminder_every': _interval(p.graceReminderEvery),
+      'emergency_wait': p.emergencyWait == null ? null : _interval(p.emergencyWait!),
     };
     // No upsert: owners may not update owner_id, which upsert would touch.
     final updated = await _db
@@ -125,6 +127,58 @@ class SupabaseSwitchBackend implements SwitchBackend {
   Future<void> clearEscrow() async {
     if (!_ready) return;
     await _db.from('dms_escrow').delete().eq('owner_id', _uid).eq('released', false);
+  }
+
+  EmergencyRequest _req(Map<String, dynamic> r) => EmergencyRequest(
+        id: r['id'] as String,
+        escrowId: r['escrow_id'] as String? ?? '',
+        contactId: r['contact_id'] as String? ?? '',
+        contactName: r['contact_name'] as String? ?? '',
+        requestedAt: DateTime.parse(r['requested_at'] as String),
+        wait: Duration(hours: (r['wait_hours'] as num).toInt()),
+        status: EmergencyStatus.values.asNameMap()[r['status']] ?? EmergencyStatus.pending,
+        decidedAt: r['decided_at'] == null ? null : DateTime.parse(r['decided_at'] as String),
+      );
+
+  @override
+  Future<List<EmergencyRequest>> incomingRequests() async {
+    if (!_ready) return const [];
+    final rows = await _db.rpc('dms_emergency_incoming') as List<dynamic>;
+    return [for (final r in rows) _req(r as Map<String, dynamic>)];
+  }
+
+  @override
+  Future<void> respond(String requestId, {required bool approve}) async {
+    if (!_ready) return;
+    await _db.rpc('dms_emergency_respond', params: {'p_request': requestId, 'p_approve': approve});
+  }
+
+  @override
+  Future<List<EmergencyOffer>> offers() async {
+    if (!_ready) return const [];
+    final rows = await _db.rpc('dms_emergency_offers') as List<dynamic>;
+    return [
+      for (final r in rows)
+        EmergencyOffer(
+          escrowId: (r as Map<String, dynamic>)['escrow_id'] as String,
+          ownerName: r['owner_name'] as String? ?? '',
+          ownerEmail: r['owner_email'] as String? ?? '',
+          wait: Duration(hours: (r['wait_hours'] as num).toInt()),
+        ),
+    ];
+  }
+
+  @override
+  Future<List<EmergencyRequest>> myRequests() async {
+    if (!_ready) return const [];
+    final rows = await _db.rpc('dms_emergency_mine') as List<dynamic>;
+    return [for (final r in rows) _req(r as Map<String, dynamic>)];
+  }
+
+  @override
+  Future<void> request(String escrowId) async {
+    if (!_ready) return;
+    await _db.rpc('dms_emergency_request', params: {'p_escrow': escrowId});
   }
 
   /// Public key of a family member, by email. Profiles RLS only shows people

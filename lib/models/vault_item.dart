@@ -63,6 +63,8 @@ class VaultItem {
   VaultCategory category;
   String username;
   String password;
+  /// Base32 key or otpauth:// link for the 2-step code. Empty when unused.
+  String totpSecret;
   String url;
   String assignedMember;
   String notes;
@@ -78,6 +80,7 @@ class VaultItem {
     required this.category,
     this.username = '',
     this.password = '',
+    this.totpSecret = '',
     this.url = '',
     this.assignedMember = 'Entire Family',
     this.notes = '',
@@ -96,6 +99,7 @@ class VaultItem {
       'category': category.name,
       'username': username,
       'password': password,
+      'totpSecret': totpSecret,
       'url': url,
       'assignedMember': assignedMember,
       'notes': notes,
@@ -114,6 +118,7 @@ class VaultItem {
       category: VaultCategory.fromString(json['category'] as String? ?? 'login'),
       username: json['username'] as String? ?? '',
       password: json['password'] as String? ?? '',
+      totpSecret: json['totpSecret'] as String? ?? '',
       url: json['url'] as String? ?? '',
       assignedMember: json['assignedMember'] as String? ?? 'Entire Family',
       notes: json['notes'] as String? ?? '',

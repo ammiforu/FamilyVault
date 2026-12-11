@@ -64,6 +64,7 @@ class LedgerRow extends StatelessWidget {
   final bool showChevron;
   final bool topRule;
   final TextStyle? titleStyle;
+  final int noteMaxLines;
 
   const LedgerRow({
     super.key,
@@ -76,6 +77,7 @@ class LedgerRow extends StatelessWidget {
     this.showChevron = false,
     this.topRule = false,
     this.titleStyle,
+    this.noteMaxLines = 2,
   });
 
   @override
@@ -109,7 +111,7 @@ class LedgerRow extends StatelessWidget {
                     Text(
                       note!,
                       style: TextStyle(fontSize: 13, color: l.muted),
-                      maxLines: 2,
+                      maxLines: noteMaxLines,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],

@@ -2,6 +2,7 @@
 //
 //   FamilyVault/
 //     backups/   familyvault-backup-<time>.fvbackup  (newest [keepBackups] kept)
+//     sync/      familyvault-sync.fvsync  all devices' shared, encrypted copy
 //     switch/    familyvault-switch.json   timing + who gets which package
 //                heartbeat.json            last check-in
 //                release/<contactId>.fvrelease  sealed packages, never shared
@@ -32,14 +33,16 @@ class DriveVault {
   static const backupsName = 'backups';
   static const switchName = 'switch';
   static const releaseName = 'release';
+  static const syncName = 'sync';
 
-  String? _rootId, _backupsId, _switchId, _releaseId;
+  String? _rootId, _backupsId, _switchId, _releaseId, _syncId;
 
   Future<String> rootFolder() async => _rootId ??= (await drive.ensureFolder(rootName)).id;
   Future<String> backupsFolder() async =>
       _backupsId ??= (await drive.ensureFolder(backupsName, parentId: await rootFolder())).id;
   Future<String> switchFolder() async =>
       _switchId ??= (await drive.ensureFolder(switchName, parentId: await rootFolder())).id;
+  Future<String> syncFolder() async => _syncId ??= (await drive.ensureFolder(syncName, parentId: await rootFolder())).id;
   Future<String> releaseFolder() async =>
       _releaseId ??= (await drive.ensureFolder(releaseName, parentId: await switchFolder())).id;
 

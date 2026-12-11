@@ -1,6 +1,9 @@
 import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
+import '../scanner/pdf_builder.dart';
 
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
@@ -84,6 +87,7 @@ class _VaultImageState extends State<VaultImage> {
             ),
           );
         }
+        if (PdfBuilder.looksLikePdf(snap.data!)) return _PdfTile(snap.data!);
         return Image.memory(
           snap.data!,
           width: widget.width,
@@ -93,6 +97,48 @@ class _VaultImageState extends State<VaultImage> {
           errorBuilder: (c, _, _) => _fallback(c),
         );
       },
+    );
+  }
+}
+
+
+/// A scanned PDF: pages are not drawn here, but it can be saved out to open
+/// in any PDF viewer.
+class _PdfTile extends StatelessWidget {
+  final Uint8List bytes;
+  const _PdfTile(this.bytes);
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.ledger;
+    final pages = PdfBuilder.pageCount(bytes);
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Icon(Icons.picture_as_pdf_outlined, size: 36, color: l.wax),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('PDF${pages == null ? '' : ', $pages page${pages == 1 ? '' : 's'}'}', style: TextStyle(fontSize: 15, color: l.ink)),
+                Text('Encrypted in the vault', style: TextStyle(fontSize: 12, color: l.muted)),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: () async {
+              final saved = await FilePicker.saveFile(dialogTitle: 'Save PDF', fileName: 'scan.pdf', bytes: bytes);
+              if (saved != null && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PDF saved. It is no longer encrypted there.')));
+              }
+            },
+            child: const Text('Save a copy'),
+          ),
+        ],
+      ),
     );
   }
 }

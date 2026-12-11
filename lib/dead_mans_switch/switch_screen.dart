@@ -1,3 +1,4 @@
+import 'emergency_access_screen.dart';
 import 'package:flutter/material.dart';
 import '../drive/open_release_screen.dart';
 import 'package:intl/intl.dart';
@@ -131,6 +132,14 @@ class _DeadMansSwitchScreenState extends State<DeadMansSwitchScreen> {
                 ),
               ),
               const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const EmergencyAccessScreen())),
+                  child: const Text('Emergency access: let someone ask now'),
+                ),
+              ),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(

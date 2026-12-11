@@ -3,6 +3,7 @@ import 'package:family_vault/services/password_import.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  importerTests();
   test('reads a Google Password Manager export, including quoted notes', () {
     const csv = '﻿name,url,username,password,note\r\n'
         'accounts.google.com,https://accounts.google.com/signin,me@x.com,"pa,ss""1",\r\n'
@@ -53,5 +54,75 @@ void main() {
     expect(plan.changed.single.$1.id, 'e1');
     expect(plan.changed.single.$2.password, 'new');
     expect(plan.duplicates, 2);
+  });
+}
+
+// Importers for other password managers.
+void importerTests() {
+  group('other managers', () {
+    test('Bitwarden csv: login with 2-step key, secure note and card', () {
+      const csv = 'folder,favorite,type,name,notes,fields,reminder_prompt,login_uri,login_username,login_password,login_totp\n'
+          'Work,1,login,GitHub,,,,https://github.com,dev,gh-pass,JBSWY3DPEHPK3PXP\n'
+          ',,note,Wifi code,"router is behind the TV",,,,,,\n'
+          ',,login,Bad key,,,,https://x.com,u,p,not-a-key\n';
+      expect(PasswordImport.detect(csv), 'Bitwarden');
+      final r = PasswordImport.parse(csv);
+      expect(r, hasLength(3));
+      expect((r[0].title, r[0].totpSecret, r[0].notes), ('GitHub', 'JBSWY3DPEHPK3PXP', 'Folder: Work'));
+      expect((r[1].category, r[1].notes), (VaultCategory.note, 'router is behind the TV'));
+      expect(r[2].totpSecret, '', reason: 'unusable keys are dropped, the login is kept');
+    });
+
+    test('Bitwarden json: logins, notes, cards, folders; identities skipped; encrypted refused', () {
+      const j = '{"encrypted":false,"folders":[{"id":"f1","name":"Family"}],"items":['
+          '{"type":1,"name":"Bank","folderId":"f1","notes":"n","login":{"username":"me","password":"pw","totp":"otpauth://totp/B?secret=JBSWY3DPEHPK3PXP","uris":[{"uri":"https://bank.com"},{"uri":"https://bank.co.uk"}]}},'
+          '{"type":2,"name":"Alarm","notes":"1234 then #"},'
+          '{"type":3,"name":"Visa","card":{"cardholderName":"A B","number":"4111111111111111","expMonth":"12","expYear":"2030","code":"123","brand":"Visa"}},'
+          '{"type":4,"name":"Me","identity":{}}]}';
+      expect(PasswordImport.detect(j), 'Bitwarden');
+      final r = PasswordImport.parse(j);
+      expect(r.map((i) => i.category), [VaultCategory.login, VaultCategory.note, VaultCategory.card]);
+      expect(r[0].url, 'https://bank.com');
+      expect(r[0].notes, contains('Other addresses: https://bank.co.uk'));
+      expect(r[0].notes, contains('Folder: Family'));
+      expect(r[0].totpSecret, startsWith('otpauth://'));
+      expect(r[2].password, '4111111111111111');
+      expect(r[2].notes, contains('Expires: 12/2030'));
+      expect(() => PasswordImport.parse('{"encrypted":true,"data":"x"}'), throwsA(isA<FormatException>()));
+      expect(() => PasswordImport.parse('{not json'), throwsA(isA<FormatException>()));
+    });
+
+    test('1Password csv with OTPAuth and secure notes', () {
+      const csv = 'Title,Url,Username,Password,OTPAuth,Favorite,Archived,Tags,Notes\n'
+          'Netflix,https://netflix.com,fam@x.com,nf-pass,otpauth://totp/N?secret=JBSWY3DPEHPK3PXP,0,0,streaming,"shared plan"\n';
+      expect(PasswordImport.detect(csv), '1Password');
+      final r = PasswordImport.parse(csv).single;
+      expect((r.title, r.username, r.totpSecret.isNotEmpty, r.notes), ('Netflix', 'fam@x.com', true, 'shared plan\nFolder: streaming'));
+    });
+
+    test('LastPass csv: logins, secure notes (http://sn) and totp column', () {
+      const csv = 'url,username,password,totp,extra,name,grouping,fav\n'
+          'https://paypal.com,me,pp-pass,JBSWY3DPEHPK3PXP,,PayPal,Money,0\n'
+          'http://sn,,,,"NoteType:Server\nLanguage:en-US\nNotes:rack 4",Server,,0\n';
+      expect(PasswordImport.detect(csv), 'LastPass');
+      final r = PasswordImport.parse(csv);
+      expect(r, hasLength(2));
+      expect((r[0].title, r[0].totpSecret, r[0].notes), ('PayPal', 'JBSWY3DPEHPK3PXP', 'Folder: Money'));
+      expect((r[1].category, r[1].url), (VaultCategory.note, ''));
+      expect(r[1].notes, contains('rack 4'));
+    });
+
+    test('plain Chrome and Firefox files still read, and are labelled', () {
+      expect(PasswordImport.detect('name,url,username,password,note\n'), 'Chrome or Google');
+      expect(PasswordImport.detect('"url","username","password","httpRealm"\n'), 'Firefox');
+      expect(PasswordImport.detect('a,b\n'), isNull);
+    });
+
+    test('re-importing the same file adds nothing', () {
+      const csv = 'url,username,password,totp,extra,name,grouping,fav\nhttps://a.com,u,p,,,A,,0\n';
+      final first = PasswordImport.parse(csv);
+      final plan = PasswordImport.plan(PasswordImport.parse(csv), first);
+      expect((plan.fresh.length, plan.changed.length, plan.duplicates), (0, 0, 1));
+    });
   });
 }

@@ -43,6 +43,9 @@ class StorageService {
   List<VaultItem> _items = [];
   List<WealthAccount> _wealthAccounts = [];
   List<CreditScore> _creditScores = [];
+  Map<String, dynamic> _syncMeta = {};
+  DateTime? _lastSyncAt;
+  Map<String, String> _legacyGuide = {};
   List<BankLink> _bankLinks = [];
   List<Vehicle> _vehicles = [];
   List<PropertyAsset> _properties = [];
@@ -65,6 +68,18 @@ class StorageService {
   List<VaultItem> get items => List.unmodifiable(_items);
   List<WealthAccount> get wealthAccounts => List.unmodifiable(_wealthAccounts);
   List<CreditScore> get creditScores => List.unmodifiable(_creditScores);
+
+  /// Answers to the "if something happens" guide, by question id.
+  Map<String, String> get legacyGuide => Map.unmodifiable(_legacyGuide);
+
+  Future<void> setLegacyAnswer(String id, String answer) async {
+    if (answer.trim().isEmpty) {
+      _legacyGuide.remove(id);
+    } else {
+      _legacyGuide[id] = answer.trim();
+    }
+    await saveVaultBundle();
+  }
   List<BankLink> get bankLinks => List.unmodifiable(_bankLinks);
   List<Vehicle> get vehicles => List.unmodifiable(_vehicles);
   List<PropertyAsset> get properties => List.unmodifiable(_properties);
@@ -113,6 +128,9 @@ class StorageService {
     _items = [];
     _wealthAccounts = [];
     _creditScores = [];
+    _syncMeta = {};
+    _lastSyncAt = null;
+    _legacyGuide = {};
     _bankLinks = [];
     _vehicles = [];
     _properties = [];
@@ -503,6 +521,9 @@ class StorageService {
     _items = [];
     _wealthAccounts = [];
     _creditScores = [];
+    _syncMeta = {};
+    _lastSyncAt = null;
+    _legacyGuide = {};
     _bankLinks = [];
     _vehicles = [];
     _properties = [];
@@ -581,6 +602,11 @@ class StorageService {
   }
 
   void _applyBundleMap(Map<String, dynamic> data) {
+    _legacyGuide = {
+      for (final e in ((data['legacyGuide'] as Map<String, dynamic>?) ?? const <String, dynamic>{}).entries) e.key: e.value.toString(),
+    };
+    _syncMeta = (data['syncMeta'] as Map?)?.cast<String, dynamic>() ?? {};
+    _lastSyncAt = DateTime.tryParse('${data['lastSyncAt'] ?? ''}');
     _items = (data['items'] as List<dynamic>?)
             ?.map((e) => VaultItem.fromJson(e as Map<String, dynamic>))
             .toList() ??
@@ -659,6 +685,9 @@ class StorageService {
         'healthRecords': _healthRecords.map((e) => e.toJson()).toList(),
         'maintenanceTasks': _maintenanceTasks.map((e) => e.toJson()).toList(),
         'creditScores': _creditScores.map((e) => e.toJson()).toList(),
+        'legacyGuide': _legacyGuide,
+        'syncMeta': _syncMeta,
+        'lastSyncAt': _lastSyncAt?.toIso8601String(),
         'bankLinks': _bankLinks.map((e) => e.toJson()).toList(),
       };
 
@@ -1004,19 +1033,23 @@ class StorageService {
 
   Future<int> importSmartCsv(String csvContent) async {
     try {
-      final lines = csvContent.split(RegExp(r'\r?\n'));
-      if (lines.length <= 1) return 0;
+      final records = _parseCsvRecords(csvContent);
+      if (records.length <= 1) return 0;
 
       int count = 0;
       const uuid = Uuid();
 
-      for (int i = 1; i < lines.length; i++) {
-        final line = lines[i].trim();
-        if (line.isEmpty) continue;
-        final row = _parseCsvLine(line);
+      for (int i = 1; i < records.length; i++) {
+        final row = records[i];
         if (row.isEmpty || row[0].isEmpty) continue;
 
         final firstCol = row[0].toUpperCase();
+        // Files written by exportAllToCsv name their section exactly; trust
+        // that over guessing from the type text ("Banking & cards" contains
+        // "car"). Pasted sheets without a known section keep the guesses.
+        const known = {'WEALTH', 'VEHICLE', 'PROPERTY', 'WARRANTY', 'VAULT'};
+        final exact = known.contains(firstCol.trim());
+        bool isSection(String name, bool guess) => exact ? firstCol.trim() == name : (firstCol.contains(name) || guess);
         final title = row.length > 1 ? row[1] : row[0];
         final type = row.length > 2 ? row[2] : '';
         final member = row.length > 3 && row[3].isNotEmpty ? row[3] : 'Entire Family';
@@ -1025,19 +1058,23 @@ class StorageService {
         final expiry = row.length > 6 ? row[6] : '';
         final notes = row.length > 7 ? row[7] : '';
 
-        if (firstCol.contains('WEALTH') || type.toLowerCase().contains('bank') || type.toLowerCase().contains('savings')) {
+        final lowType = type.toLowerCase();
+        if (isSection('WEALTH', lowType.contains('bank') || lowType.contains('savings'))) {
           final balance = double.tryParse(val.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
+          final kind = AccountType.values.where((t) => t.displayName.toLowerCase() == lowType).firstOrNull ??
+              (lowType.contains('credit') ? AccountType.creditCard : AccountType.checking);
+          if (_wealthAccounts.any((a) => a.institution == title && a.accountType == kind && a.balance == balance && a.assignedMember == member)) continue;
           _wealthAccounts.add(WealthAccount(
             id: uuid.v4(),
             institution: title,
-            accountType: type.toLowerCase().contains('credit') ? AccountType.creditCard : AccountType.checking,
+            accountType: kind,
             accountName: type,
             balance: balance,
             assignedMember: member,
             notes: notes,
           ));
           count++;
-        } else if (firstCol.contains('VEHICLE') || type.toLowerCase().contains('car') || type.toLowerCase().contains('vehicle')) {
+        } else if (isSection('VEHICLE', RegExp(r'\b(cars?|vehicles?)\b').hasMatch(lowType))) {
           final price = double.tryParse(val.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
           _vehicles.add(Vehicle(
             id: uuid.v4(),
@@ -1050,7 +1087,7 @@ class StorageService {
             registrationExpiry: DateTime.tryParse(expiry),
           ));
           count++;
-        } else if (firstCol.contains('PROPERTY') || type.toLowerCase().contains('home') || type.toLowerCase().contains('land')) {
+        } else if (isSection('PROPERTY', RegExp(r'\b(home|land)\b').hasMatch(lowType))) {
           final price = double.tryParse(val.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
           _properties.add(PropertyAsset(
             id: uuid.v4(),
@@ -1062,7 +1099,7 @@ class StorageService {
             notes: notes,
           ));
           count++;
-        } else if (firstCol.contains('WARRANTY') || type.toLowerCase().contains('receipt') || type.toLowerCase().contains('electronics')) {
+        } else if (isSection('WARRANTY', lowType.contains('receipt') || lowType.contains('electronics'))) {
           final price = double.tryParse(val.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
           _warranties.add(WarrantyReceipt(
             id: uuid.v4(),
@@ -1077,13 +1114,24 @@ class StorageService {
           count++;
         } else {
           // Standard Vault Item
+          final cat = VaultCategory.fromString(type);
+          // Our own export writes "username | url" in one column; split it back.
+          var user = extra;
+          var link = '';
+          final bar = exact ? extra.indexOf('|') : -1;
+          if (bar >= 0) {
+            user = extra.substring(0, bar).trim();
+            link = extra.substring(bar + 1).trim();
+          }
+          if (_items.any((x) => x.title == title && x.category == cat && x.assignedMember == member && x.password == val && x.username == user)) continue;
           _items.add(VaultItem(
             id: uuid.v4(),
             title: title,
-            category: VaultCategory.fromString(type),
+            category: cat,
             assignedMember: member,
             password: val,
-            username: extra,
+            username: user,
+            url: link,
             expiryDate: expiry,
             notes: notes,
           ));
@@ -1098,29 +1146,155 @@ class StorageService {
     }
   }
 
-  static List<String> _parseCsvLine(String line) {
-    final fields = <String>[];
-    final sb = StringBuffer();
-    bool inQuotes = false;
+  /// Splits CSV text into records. Quoted cells may contain commas, doubled
+  /// quotes and line breaks; blank lines are skipped.
+  static List<List<String>> _parseCsvRecords(String text) {
+    final records = <List<String>>[];
+    var fields = <String>[];
+    final cell = StringBuffer();
+    var inQuotes = false;
+    void endCell() {
+      fields.add(cell.toString().trim());
+      cell.clear();
+    }
 
-    for (int i = 0; i < line.length; i++) {
-      final char = line[i];
-      if (char == '"') {
-        if (inQuotes && i + 1 < line.length && line[i + 1] == '"') {
-          sb.write('"');
-          i++;
+    void endRecord() {
+      endCell();
+      if (fields.any((f) => f.isNotEmpty)) records.add(fields);
+      fields = <String>[];
+    }
+
+    for (var i = 0; i < text.length; i++) {
+      final ch = text[i];
+      if (inQuotes) {
+        if (ch == '"') {
+          if (i + 1 < text.length && text[i + 1] == '"') {
+            cell.write('"');
+            i++;
+          } else {
+            inQuotes = false;
+          }
         } else {
-          inQuotes = !inQuotes;
+          cell.write(ch);
         }
-      } else if (char == ',' && !inQuotes) {
-        fields.add(sb.toString().trim());
-        sb.clear();
+      } else if (ch == '"') {
+        inQuotes = true;
+      } else if (ch == ',') {
+        endCell();
+      } else if (ch == '\n' || ch == '\r') {
+        if (ch == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++;
+        endRecord();
       } else {
-        sb.write(char);
+        cell.write(ch);
       }
     }
-    fields.add(sb.toString().trim());
-    return fields;
+    endRecord();
+    return records;
+  }
+
+
+  // ---------------------------------------------------------------------------
+  // DEVICE SYNC — see lib/sync. Records are exchanged with attachment paths
+  // swapped for a name that is the same on every device.
+  // ---------------------------------------------------------------------------
+
+  /// Collections shared between devices. Bank links stay on the device that
+  /// made them, and so do API keys and the active member.
+  static const syncCollections = [
+    'items', 'wealthAccounts', 'vehicles', 'properties', 'warranties', 'members',
+    'policies', 'bills', 'healthRecords', 'maintenanceTasks', 'creditScores', 'legacyGuide',
+  ];
+  static const _syncPrefix = 'fvsync:';
+
+  /// Bookkeeping the sync engine keeps between runs (ids, times, fingerprints).
+  Map<String, dynamic> get syncMetaJson => _syncMeta;
+  DateTime? get lastSyncAt => _lastSyncAt;
+
+  static String? _syncNameOf(String path) {
+    if (!path.endsWith(encryptedAttachmentSuffix)) return null;
+    final name = path.split(RegExp(r'[\\/]')).last;
+    return name.substring(0, name.length - encryptedAttachmentSuffix.length);
+  }
+
+  /// The records to share, with each stored photo or document named the same
+  /// on every device. Also returns the file for each name.
+  Future<({Map<String, List<Map<String, dynamic>>> records, Map<String, Uint8List> files})> syncSnapshot() async {
+    final paths = {for (final p in _attachmentPaths()) p};
+    final remap = <String, String>{};
+    final files = <String, Uint8List>{};
+    for (final p in paths) {
+      final name = _syncNameOf(p);
+      if (name == null) continue;
+      try {
+        files[name] = await readAttachment(p);
+        remap['$p'] = '$_syncPrefix$name';
+      } catch (_) {
+        // A missing file stays a local path; the record still syncs.
+      }
+    }
+    final b = _replacePaths(_bundleMap(), remap) as Map<String, dynamic>;
+    final out = <String, List<Map<String, dynamic>>>{};
+    for (final c in syncCollections) {
+      if (c == 'legacyGuide') {
+        out[c] = [for (final e in _legacyGuide.entries) {'id': e.key, 'answer': e.value}];
+      } else {
+        out[c] = [for (final r in (b[c] as List? ?? const [])) Map<String, dynamic>.from(r as Map)];
+      }
+    }
+    return (records: out, files: files);
+  }
+
+  /// Puts merged records into the vault. [incoming] holds the files for
+  /// names this device does not have yet.
+  Future<void> applySync(
+    Map<String, List<Map<String, dynamic>>> records,
+    Map<String, dynamic> meta,
+    Map<String, Uint8List> incoming,
+  ) async {
+    if (_dataKey == null) throw StateError('Vault is locked');
+    final dir = kIsWeb ? null : await _attachmentsDir();
+    final remap = <String, String>{};
+    // Names already on this device.
+    for (final p in _attachmentPaths()) {
+      final n = _syncNameOf(p);
+      if (n != null) remap['$_syncPrefix$n'] = p;
+    }
+    if (dir != null) {
+      for (final e in incoming.entries) {
+        final token = '$_syncPrefix${e.key}';
+        final safe = e.key.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+        final file = File('${dir.path}/$safe$encryptedAttachmentSuffix');
+        if (!await file.exists()) {
+          await dir.create(recursive: true);
+          final sealed = await VaultCrypto.encryptBytes(e.value, _dataKey!, aad: utf8.encode(_attachmentContext));
+          final tmp = File('${file.path}.tmp');
+          await tmp.writeAsBytes(sealed, flush: true);
+          await tmp.rename(file.path);
+        }
+        remap[token] = file.path;
+      }
+    }
+    final b = _bundleMap();
+    for (final c in syncCollections) {
+      final list = records[c];
+      if (list == null) continue;
+      if (c == 'legacyGuide') {
+        b[c] = {for (final r in list) '${r['id']}': '${r['answer'] ?? ''}'};
+      } else {
+        b[c] = list;
+      }
+    }
+    b['syncMeta'] = meta;
+    b['lastSyncAt'] = DateTime.now().toIso8601String();
+    _applyBundleMap(_replacePaths(b, remap) as Map<String, dynamic>);
+    await saveVaultBundle();
+  }
+
+  /// Records that a sync finished with nothing to change locally.
+  Future<void> markSynced(Map<String, dynamic> meta) async {
+    _syncMeta = meta;
+    _lastSyncAt = DateTime.now();
+    await saveVaultBundle();
   }
 
   // ---------------------------------------------------------------------------
@@ -1230,6 +1404,10 @@ class StorageService {
     return kept;
   }
 
+  /// Keeps [bytes] (for example a scanned PDF) as an encrypted attachment and
+  /// returns the path to store on the record.
+  Future<String> keepAttachmentBytes(String name, List<int> bytes) => _storeRestoredAttachment(name, bytes);
+
   Future<String> _storeRestoredAttachment(String name, List<int> bytes) async {
     if (kIsWeb) {
       // GUESS: the web build has no app folder, so photos come back as
@@ -1262,7 +1440,9 @@ class StorageService {
         roots.add((await getTemporaryDirectory()).path);
       } catch (_) {}
       final abs = File(path).absolute.path;
-      if (!roots.any((r) => abs.startsWith('$r${Platform.pathSeparator}'))) return;
+      // Compare with one separator style: Windows paths can mix '/' and '\\'.
+      String norm(String p) => p.replaceAll('\\', '/');
+      if (!roots.any((r) => norm(abs).startsWith('${norm(r)}/'))) return;
       final f = File(abs);
       if (await f.exists()) await f.delete();
     } catch (e) {

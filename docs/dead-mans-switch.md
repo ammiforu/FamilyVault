@@ -73,3 +73,17 @@ settings, the app stays local-only and says so.
 - Recipient-side "Open what was left for you" screen (decrypt with `openSealedKey` + `decryptRecord`).
 - Optional verifier step and SMS reminders.
 - Attachments: records reference file paths today, so files themselves aren't in a release yet.
+
+## Emergency access on request
+
+A second way in, next to the check-in timer. The owner turns on **Emergency access** (Switch > Emergency access) and picks how long they have to say no (1 to 30 days).
+
+1. A trusted person opens the same screen and taps **Ask**. They only see owners who named them and turned requests on.
+2. The owner is told (a row in the reminder queue, drained by the same worker as check-in reminders) and sees **Say no** and **Give access now** buttons.
+3. Say no: refused, and that person cannot ask again for 30 days.
+4. Give access now: that one person's package is released at once.
+5. No answer: `dms_emergency_evaluate()` (run it from pg_cron every 15 minutes) releases the package when the wait ends.
+
+Nothing about the encryption changes. The package was sealed for the recipient when the switch was armed; a request only decides when the server lets them fetch it. Server rules live in `supabase/migrations/20261211000000_emergency_access.sql`; the same rules are in `lib/dead_mans_switch/emergency_access.dart` and are tested. Not available through Google Drive, because the other person cannot write to your Drive.
+
+The SQL has not been run against a live Supabase project here. Apply it to a test project and try a request end to end before relying on it.
