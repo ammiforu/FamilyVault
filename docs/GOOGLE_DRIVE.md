@@ -47,8 +47,10 @@ Timing tests for the script: `node --test test/apps_script/switch_rules.test.js`
 
 With no server, people swap public keys directly. In **Where your data is
 kept > Family cards** each person creates a sharing key once (saved in their
-Drive as `FamilyVault/identity.json`, the private half encrypted under a
-sharing passphrase with Argon2id), then copies their card (`FV1:...`, also
+Drive as `FamilyVault/identity.json`, the private half encrypted with a key
+derived from the vault's data key by HKDF, so it opens by itself whenever the
+vault is open; files made by older versions under a separate sharing
+passphrase move over the first time that passphrase is entered), then copies their card (`FV1:...`, also
 shown as a QR code) to family members, who paste it in. Both phones show a
 20-digit safety code to compare, so a swapped card is caught.
 
@@ -58,7 +60,7 @@ card re-seals right away.
 
 A recipient opens the file from the email (or from an Inactive Account
 Manager download) on the Dead Man's Switch screen: "Someone left you records?
-Open them here". Their sharing passphrase unlocks their key.
+Open them here". Their open vault unlocks their key.
 
 Cards can be pasted as text or scanned as a QR code with the camera
 (Android uses the Play services barcode model, downloaded on first use).
@@ -115,3 +117,31 @@ All free, in one Google Cloud project:
 
 On web, Google access tokens last one hour and can't be renewed silently; the
 app then asks the user to tap Reconnect.
+
+## Signing in, unlocking and recovery
+
+- **Setup:** choose a passphrase once. The app then shows a 25-letter
+  recovery code (about 122 bits) to print or write down, offers fingerprint
+  unlock on Android, and offers Google sign-in for Drive backups.
+- **Every day:** fingerprint or face (Android keystore holds the vault key
+  behind the biometric). The passphrase is the fallback; on the web it is
+  still typed each time.
+- **Recovery:** the vault key is wrapped twice, by the passphrase and by the
+  recovery code (both Argon2id). "Forgot your passphrase?" opens the vault
+  with the code and then asks for a new passphrase.
+- **New phone:** "Restore from Google Drive" signs in, downloads the newest
+  backup and opens it with the passphrase or the recovery code. Drive
+  backups (`.fvbackup` version 2) are encrypted with the vault key itself and
+  carry the two wrapped copies of it, so no separate backup password is
+  needed and the restored vault has the same key (the sharing key in Drive
+  keeps working). An automatic backup runs at most once a day after unlock.
+  Older version 1 backups with their own password still restore from
+  More > Backup.
+- **Google access on the web:** Google's web tokens last an hour and a new
+  one can only be fetched within a few seconds of a tap (a small Google window
+  opens and closes by itself). Any Drive action you start renews it; a
+  background sync after the hour shows a one-tap Reconnect strip. A 401 from
+  Drive drops the token and retries once. The token is kept in this browser's
+  storage until it expires so a reload does not ask again.
+- Neither Google nor FamilyVault ever holds the passphrase, the recovery code
+  or the vault key.

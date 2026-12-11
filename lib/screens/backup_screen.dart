@@ -7,6 +7,7 @@ import '../services/vault_crypto.dart' show EncryptedBackupFile;
 import '../drive/cloud_storage_screen.dart';
 import '../drive/drive_vault.dart';
 import '../drive/google_drive_account.dart';
+import 'recovery_code_screen.dart';
 
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
@@ -48,7 +49,7 @@ class _BackupScreenState extends State<BackupScreen> {
               Text(
                 confirm
                     ? 'The backup file is encrypted with this password. You (or your family) will need it to restore. It can be the same as your vault passphrase.'
-                    : 'Enter the password that was used when this backup was created.',
+                    : 'Enter your vault passphrase or recovery code. For a backup made with its own password, enter that password.',
                 style: const TextStyle(fontSize: 13),
               ),
               const SizedBox(height: 12),
@@ -56,7 +57,8 @@ class _BackupScreenState extends State<BackupScreen> {
                 controller: pwCtrl,
                 obscureText: true,
                 autofocus: true,
-                decoration: const InputDecoration(labelText: 'Backup password', border: OutlineInputBorder()),
+                decoration: InputDecoration(
+                    labelText: confirm ? 'Backup password' : 'Passphrase or recovery code', border: const OutlineInputBorder()),
               ),
               if (confirm) ...[
                 const SizedBox(height: 10),
@@ -145,6 +147,7 @@ class _BackupScreenState extends State<BackupScreen> {
     setState(() => _working = true);
     try {
       final r = await StorageService.instance.restoreEncryptedBackup(bytes, password);
+      if (mounted) await afterKeyedRestore(context);
       _snack('Vault restored, including ${r.photosRestored} photo(s).');
     } on VaultCryptoException catch (e) {
       _snack(e.message, ok: false);
@@ -171,11 +174,10 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _backupToDrive() async {
-    final password = await _askBackupPassword(confirm: true);
-    if (password == null) return;
     setState(() => _working = true);
     try {
-      final export = await StorageService.instance.exportEncryptedBackup(password);
+      // Opens with the vault passphrase or the recovery code: no extra password.
+      final export = await StorageService.instance.exportKeyedBackup();
       await _drive.vault.uploadBackup(export.fileName, export.bytes);
       _snack('Encrypted backup saved to Google Drive (FamilyVault/backups) with ${export.photosIncluded} photo(s).');
     } catch (e) {
@@ -233,6 +235,7 @@ class _BackupScreenState extends State<BackupScreen> {
     try {
       final bytes = await _drive.vault.downloadBackup(chosen.id);
       final r = await StorageService.instance.restoreEncryptedBackup(bytes, password);
+      if (mounted) await afterKeyedRestore(context);
       _snack('Vault restored from Google Drive, including ${r.photosRestored} photo(s).');
     } on VaultCryptoException catch (e) {
       _snack(e.message, ok: false);

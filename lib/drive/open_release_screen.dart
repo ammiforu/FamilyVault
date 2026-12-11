@@ -39,9 +39,8 @@ class _OpenReleaseScreenState extends State<OpenReleaseScreen> {
           throw const ReleaseOpenException('This Google account has no sharing key yet, so nothing was sealed for it.');
         }
         if (!mounted) return;
-        final pass = await askSharingPassphrase(context, create: false);
-        if (pass == null) return;
-        me = await _account.identity.setUpOrUnlock(pass);
+        me = await openSharingKey(context, _account.identity);
+        if (me == null) return;
       }
       final opened = await openRelease(bytes, me);
       setState(() => _opened = opened);

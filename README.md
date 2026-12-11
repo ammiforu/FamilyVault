@@ -36,7 +36,8 @@ The app was redesigned as a "ledger": paper, ink and a single wax-seal accent, i
 - **Real encryption.** Records are encrypted with **AES-256-GCM** under a random vault key. That key is protected by your passphrase through **Argon2id** (19 MiB, 2 passes).
 - **Passphrase lock with lockout.** After 5 wrong passphrases the app waits 30 seconds, doubling each time up to 1 hour.
 - **Upgrade from old PIN vaults.** Vaults from older versions that used a 4–6 digit PIN are re-encrypted on first unlock.
-- **Encrypted backups.** Export a `.fvbackup` file holding all records *and* attached photos, encrypted with AES-256-GCM under a separate backup password. Keep it in Google Drive or anywhere you like, and restore it on any device with that password.
+- **Encrypted backups.** Backups to your own Google Drive hold all records *and* attached photos, encrypted with AES-256-GCM under the vault key, and open on a new phone with your passphrase or your printed recovery code. You can also export a `.fvbackup` file under its own password.
+- **Easy unlock.** Fingerprint or face every day on Android; the passphrase only at setup and as a fallback; a printable recovery code if you ever forget it.
 - **Your own Google Drive, no server.** Connect Google Drive to keep encrypted backups, family sharing and the dead man's switch in your own Drive. See [docs/GOOGLE_DRIVE.md](docs/GOOGLE_DRIVE.md).
 - **Starts empty.** No sample data, no tracking, no API keys in the code.
 
@@ -60,7 +61,7 @@ The app was redesigned as a "ledger": paper, ink and a single wax-seal accent, i
 
 ### Family sharing (optional)
 - Sign in with an emailed 6-digit code, create a family and invite people by email.
-- Each person gets their own key pair (X25519). Their private key is backed up under a separate **sharing passphrase**, so it can be restored on a new phone.
+- Each person gets their own key pair (X25519). On a server their private key is backed up under a separate **sharing passphrase**; with Google Drive it is protected by the vault key, so no extra passphrase is needed.
 - Shared records are encrypted with AES-256-GCM, and the record key is sealed separately for each person you share with. The server stores only ciphertext.
 - Share documents & logins and properties today. Shared records appear read-only under "Shared with me".
 - Details: [docs/SHARING.md](docs/SHARING.md).
