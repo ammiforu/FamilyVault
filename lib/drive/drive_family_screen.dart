@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../dead_mans_switch/vault_records_adapter.dart';
 import '../screens/family_sharing_screen.dart';
 import '../sharing/shareables.dart';
+import '../sharing/sharing_crypto.dart' show SharingIdentity;
 import '../sharing/sharing_service.dart' show SharedPayload;
 import '../theme/app_theme.dart';
 import 'cloud_backend.dart';
@@ -74,7 +75,14 @@ class _DriveFamilyScreenState extends State<DriveFamilyScreen> {
       await _account.restore();
       _cards = await FamilyCardStore().all();
       _byMe = await _account.sharing.sharedByMe();
-      final me = _account.identity.unlocked;
+      SharingIdentity? me = _account.identity.unlocked;
+      if (_account.isConnected && me == null) {
+        try {
+          me = await _account.identity.unlock(); // opens by itself with the vault
+        } catch (_) {
+          // Old passphrase key or another vault's key: the Unlock button handles it.
+        }
+      }
       if (_account.isConnected && me != null) {
         final r = await _account.sharing.sharedWithMe(me);
         _withMe = r.records;
@@ -97,10 +105,8 @@ class _DriveFamilyScreenState extends State<DriveFamilyScreen> {
       return _load();
     }
     if (!mounted) return;
-    final pass = await askSharingPassphrase(context, create: false);
-    if (pass == null) return;
     try {
-      await _account.identity.setUpOrUnlock(pass);
+      await openSharingKey(context, _account.identity);
     } catch (e) {
       setState(() => _error = '$e');
       return;
@@ -197,7 +203,7 @@ class _DriveFamilyScreenState extends State<DriveFamilyScreen> {
               child: OutlinedButton.icon(
                 onPressed: _unlock,
                 icon: const Icon(Icons.lock_open_rounded),
-                label: const Text('Unlock with your sharing passphrase'),
+                label: const Text('Open your sharing key'),
               ),
             )
           else if ((_withMe ?? []).isEmpty)

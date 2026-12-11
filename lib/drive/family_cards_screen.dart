@@ -78,11 +78,9 @@ class _FamilyCardsScreenState extends State<FamilyCardsScreen> {
   }
 
   Future<void> _createKey() async {
-    final pass = await askSharingPassphrase(context, create: true);
-    if (pass == null) return;
     setState(() => _loading = true);
     try {
-      await _account.identity.setUpOrUnlock(pass);
+      await openSharingKey(context, _account.identity, create: true);
       _snack('Your sharing key is ready and saved, encrypted, in your Google Drive.');
     } catch (e) {
       _snack('$e', ok: false);

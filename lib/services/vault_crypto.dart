@@ -271,3 +271,128 @@ class PassphrasePolicy {
     return null;
   }
 }
+
+/// A long random code that opens the vault if the passphrase is forgotten.
+///
+/// 25 characters from a 30-letter alphabet (about 122 bits, far beyond
+/// guessing), shown as five groups of five. The alphabet leaves out 0, O, 1,
+/// I, L and U so it is easy to copy by hand and read back.
+class RecoveryCode {
+  static const String alphabet = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
+  static const int length = 25;
+
+  static String generate() {
+    final rnd = Random.secure();
+    return format(List.generate(length, (_) => alphabet[rnd.nextInt(alphabet.length)]).join());
+  }
+
+  /// Groups of five separated by dashes.
+  static String format(String raw) {
+    final out = StringBuffer();
+    for (var i = 0; i < raw.length; i++) {
+      if (i > 0 && i % 5 == 0) out.write('-');
+      out.write(raw[i]);
+    }
+    return out.toString();
+  }
+
+  /// The canonical form: uppercase, grouped, spaces and dashes ignored.
+  static String normalize(String input) =>
+      format(input.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), ''));
+
+  static bool looksValid(String input) {
+    final raw = normalize(input).replaceAll('-', '');
+    return raw.length == length && raw.split('').every(alphabet.contains);
+  }
+}
+
+/// Derives a separate key for one purpose from the vault data key, so the
+/// data key itself is never used for anything but the vault.
+class SubKeys {
+  static final Hkdf _hkdf = Hkdf(hmac: Hmac.sha256(), outputLength: 32);
+
+  static Future<SecretKey> derive(SecretKey dataKey, String purpose) =>
+      _hkdf.deriveKey(secretKey: dataKey, info: utf8.encode(purpose), nonce: const <int>[]);
+}
+
+/// Backup that carries its own key (.fvbackup, version 2).
+///
+/// The vault is encrypted with the vault's own data key, and the header holds
+/// that data key wrapped twice: once by the passphrase and once by the
+/// recovery code. So a new phone opens it with either one, gets the same data
+/// key back (fingerprint, sharing key and other devices keep working), and no
+/// separate backup password is needed.
+///
+/// Binary layout: "FVBK" | 2 | header length (4 bytes, big endian) | header
+/// JSON | nonce || ciphertext || tag. The prefix is authenticated as GCM
+/// associated data.
+class KeyedBackupFile {
+  static const int version = 2;
+
+  static Future<Uint8List> seal(
+    List<int> plain, {
+    required SecretKey dataKey,
+    required String keyring,
+    String? recoveryKeyring,
+  }) async {
+    final header = utf8.encode(json.encode({
+      'cipher': 'AES-256-GCM',
+      'keyring': keyring,
+      if (recoveryKeyring != null) 'recovery': recoveryKeyring,
+    }));
+    final prefix = (BytesBuilder()
+          ..add(EncryptedBackupFile.magic)
+          ..addByte(version)
+          ..add((ByteData(4)..setUint32(0, header.length)).buffer.asUint8List())
+          ..add(header))
+        .toBytes();
+    final body = await VaultCrypto.encryptBytes(plain, dataKey, aad: prefix);
+    return (BytesBuilder()
+          ..add(prefix)
+          ..add(body))
+        .toBytes();
+  }
+
+  static bool isKeyed(List<int> file) => EncryptedBackupFile.looksLikeBackup(file) && file[4] == version;
+
+  /// Opens with the passphrase or the recovery code (either works). Returns
+  /// the contents, the data key and the two keyrings to install locally.
+  static Future<KeyedBackupContents> open(List<int> file, String secret) async {
+    if (!isKeyed(file)) throw VaultCryptoException('Not a FamilyVault backup file');
+    final bytes = Uint8List.fromList(file);
+    final headerLen = ByteData.sublistView(bytes, 5, 9).getUint32(0);
+    final headerEnd = 9 + headerLen;
+    if (headerEnd > bytes.length) throw VaultCryptoException('Backup file is truncated');
+    final header = json.decode(utf8.decode(bytes.sublist(9, headerEnd))) as Map<String, dynamic>;
+    final keyring = header['keyring'] as String;
+    final recovery = header['recovery'] as String?;
+
+    SecretKey? dek;
+    try {
+      dek = await Keyring.fromJsonString(keyring).unlock(secret);
+    } on VaultCryptoException {
+      if (recovery != null && RecoveryCode.looksValid(secret)) {
+        try {
+          dek = await Keyring.fromJsonString(recovery).unlock(RecoveryCode.normalize(secret));
+        } on VaultCryptoException {
+          dek = null;
+        }
+      }
+    }
+    if (dek == null) throw VaultCryptoException('Wrong passphrase or recovery code');
+    try {
+      final plain = await VaultCrypto.decryptBytes(bytes.sublist(headerEnd), dek, aad: bytes.sublist(0, headerEnd));
+      return KeyedBackupContents(plain: plain, dataKey: dek, keyring: keyring, recoveryKeyring: recovery);
+    } on VaultCryptoException {
+      throw VaultCryptoException('The backup file is damaged');
+    }
+  }
+}
+
+class KeyedBackupContents {
+  const KeyedBackupContents({required this.plain, required this.dataKey, required this.keyring, this.recoveryKeyring});
+  final Uint8List plain;
+  final SecretKey dataKey;
+  final String keyring;
+  final String? recoveryKeyring;
+}

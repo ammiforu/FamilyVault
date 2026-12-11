@@ -11,10 +11,15 @@ typedef AccessTokenProvider = Future<String> Function();
 /// Drive REST API v3 over plain HTTP. With the `drive.file` scope the app can
 /// only see files it created itself, which is all it needs.
 class DriveClient implements DriveFiles {
-  DriveClient(this._token, {http.Client? httpClient}) : _http = httpClient ?? http.Client();
+  DriveClient(this._token, {http.Client? httpClient, this.onUnauthorized}) : _http = httpClient ?? http.Client();
 
   final AccessTokenProvider _token;
   final http.Client _http;
+
+  /// Called when Google answers 401 (the token ran out or was revoked
+  /// early). It should drop the cached token; the request is then tried once
+  /// more with a fresh one.
+  final Future<void> Function()? onUnauthorized;
 
   static const folderMime = 'application/vnd.google-apps.folder';
   static const _api = 'https://www.googleapis.com/drive/v3';
@@ -23,9 +28,14 @@ class DriveClient implements DriveFiles {
 
   Future<Map<String, String>> _auth() async => {'Authorization': 'Bearer ${await _token()}'};
 
-  Future<http.Response> _send(http.BaseRequest req) async {
-    req.headers.addAll(await _auth());
-    final res = await http.Response.fromStream(await _http.send(req));
+  Future<http.Response> _send(http.BaseRequest Function() build) async {
+    var req = build()..headers.addAll(await _auth());
+    var res = await http.Response.fromStream(await _http.send(req));
+    if (res.statusCode == 401 && onUnauthorized != null) {
+      await onUnauthorized!();
+      req = build()..headers.addAll(await _auth());
+      res = await http.Response.fromStream(await _http.send(req));
+    }
     if (res.statusCode >= 300) {
       String message = res.reasonPhrase ?? 'request failed';
       try {
@@ -38,12 +48,14 @@ class DriveClient implements DriveFiles {
   }
 
   Future<Map<String, dynamic>> _json(String method, Uri uri, [Object? body]) async {
-    final req = http.Request(method, uri);
-    if (body != null) {
-      req.headers['Content-Type'] = 'application/json; charset=utf-8';
-      req.body = jsonEncode(body);
-    }
-    final res = await _send(req);
+    final res = await _send(() {
+      final req = http.Request(method, uri);
+      if (body != null) {
+        req.headers['Content-Type'] = 'application/json; charset=utf-8';
+        req.body = jsonEncode(body);
+      }
+      return req;
+    });
     return res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body) as Map<String, dynamic>;
   }
 
@@ -123,23 +135,23 @@ class DriveClient implements DriveFiles {
     final uri = Uri.parse(existingId == null
         ? '$_upload/files?uploadType=multipart&fields=$_fields'
         : '$_upload/files/$existingId?uploadType=multipart&fields=$_fields');
-    final req = http.Request(existingId == null ? 'POST' : 'PATCH', uri)
+    final payload = body.takeBytes();
+    final res = await _send(() => http.Request(existingId == null ? 'POST' : 'PATCH', uri)
       ..headers['Content-Type'] = 'multipart/related; boundary=$boundary'
-      ..bodyBytes = body.takeBytes();
-    final res = await _send(req);
+      ..bodyBytes = payload);
     return _file(jsonDecode(res.body) as Map<String, dynamic>);
   }
 
   @override
   Future<Uint8List> download(String fileId) async {
-    final res = await _send(http.Request('GET', Uri.parse('$_api/files/$fileId?alt=media')));
+    final res = await _send(() => http.Request('GET', Uri.parse('$_api/files/$fileId?alt=media')));
     return res.bodyBytes;
   }
 
   @override
   Future<void> delete(String fileId) async {
     try {
-      await _send(http.Request('DELETE', Uri.parse('$_api/files/$fileId')));
+      await _send(() => http.Request('DELETE', Uri.parse('$_api/files/$fileId')));
     } on DriveException catch (e) {
       if (e.status != 404) rethrow; // already gone
     }

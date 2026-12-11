@@ -82,6 +82,41 @@ class SharingCrypto {
     }
   }
 
+  static const _vaultWrapAad = 'familyvault-identity-vault-v1';
+
+  /// Backs up the identity encrypted with a key from the vault (no separate
+  /// passphrase). Anyone who can open the vault can open it; nobody else.
+  Future<String> backupIdentityWithKey(SharingIdentity id, SecretKey key) async {
+    final box = await _aes.encrypt(id.privateKey, secretKey: key, aad: utf8.encode(_vaultWrapAad));
+    return jsonEncode({'v': 2, 'vk': base64.encode(box.concatenation()), 'pub': base64.encode(id.publicKey)});
+  }
+
+  /// True if [backup] was made by [backupIdentityWithKey].
+  static bool hasVaultWrap(String backup) {
+    try {
+      return (jsonDecode(backup) as Map<String, dynamic>)['vk'] is String;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Throws [SharingCryptoException] if [key] is not the one it was made with.
+  Future<SharingIdentity> restoreIdentityWithKey(String backup, SecretKey key) async {
+    try {
+      final j = jsonDecode(backup) as Map<String, dynamic>;
+      final box = SecretBox.fromConcatenation(base64.decode(j['vk'] as String), nonceLength: 12, macLength: 16);
+      final priv = await _aes.decrypt(box, secretKey: key, aad: utf8.encode(_vaultWrapAad));
+      final pair = await _x25519.newKeyPairFromSeed(priv);
+      final pub = (await pair.extractPublicKey()).bytes;
+      if (base64.encode(pub) != j['pub']) throw const SharingCryptoException('Key backup is inconsistent');
+      return SharingIdentity(Uint8List.fromList(priv), Uint8List.fromList(pub));
+    } on SecretBoxAuthenticationError {
+      throw const SharingCryptoException('This sharing key belongs to a different vault');
+    } on FormatException {
+      throw const SharingCryptoException('Key backup is damaged');
+    }
+  }
+
   Future<SecretKey> _passphraseKey(String passphrase, List<int> salt, Argon2Params p) {
     final argon = Argon2id(
         memory: p.memoryKiB, iterations: p.iterations, parallelism: p.parallelism, hashLength: 32);

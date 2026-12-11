@@ -1,3 +1,4 @@
+import '../drive/drive_status.dart';
 import 'package:flutter/material.dart';
 import '../dead_mans_switch/switch_controller.dart';
 import '../drive/cloud_backend.dart';
@@ -42,6 +43,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final vault = VaultRecordsAdapter();
     connectSwitchToCloud().whenComplete(() => SwitchController.instance
         .onVaultUnlocked(records: vault.records(), ownerName: vault.ownerName));
+    // A daily encrypted copy in the user's own Google Drive, if connected.
+    DriveAutoBackup.maybeRun();
   }
 
   void _navigateToTab(int index) {
@@ -75,6 +78,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       switchOutCurve: Curves.easeIn,
       child: KeyedSubtree(key: ValueKey(_currentIndex), child: _screen(_currentIndex)),
     );
+    final body = Column(children: [const DriveReconnectBanner(), Expanded(child: bodyContent)]);
 
     if (isWide) {
       return Scaffold(
@@ -127,14 +131,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 ),
               ),
             ),
-            Expanded(child: bodyContent),
+            Expanded(child: body),
           ],
         ),
       );
     }
 
     return Scaffold(
-      body: bodyContent,
+      body: body,
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(border: Border(top: BorderSide(color: l.rule))),
         child: NavigationBar(

@@ -78,6 +78,18 @@ class _CloudStorageScreenState extends State<CloudStorageScreen> {
     }
   }
 
+  Future<void> _reconnect() async {
+    setState(() => _working = true);
+    try {
+      await _account.reconnect();
+      _snack('Google Drive is connected again.');
+    } catch (e) {
+      _snack('Could not reconnect: $e', ok: false);
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
   Future<void> _disconnect() async {
     await _account.disconnect();
     _snack('Google Drive disconnected. Files already in your Drive stay there.');
@@ -133,12 +145,12 @@ class _CloudStorageScreenState extends State<CloudStorageScreen> {
                       leading: Icon(Icons.cloud_done_outlined, color: context.ledger.moss),
                       title: Text(_account.email!),
                       subtitle: Text(_account.needsReconnect
-                          ? 'Google asked to confirm again. Tap Reconnect.'
+                          ? 'Google access ran out. Tap Reconnect; you will not have to pick the account again.'
                           : 'FamilyVault can see only the files it made in your Drive.'),
                       trailing: TextButton(onPressed: _disconnect, child: const Text('Disconnect')),
                     ),
                     if (_account.needsReconnect)
-                      FilledButton(onPressed: _working ? null : _connect, child: const Text('Reconnect')),
+                      FilledButton(onPressed: _working ? null : _reconnect, child: const Text('Reconnect')),
                   ] else
                     FilledButton.icon(
                       onPressed: _working ? null : _connect,

@@ -59,4 +59,34 @@ void main() {
         client.accountEmail(), throwsA(isA<DriveException>().having((e) => e.needsSignIn, 'needsSignIn', true)));
     await client.delete('gone');
   });
+
+  test('a 401 drops the token and retries once with a fresh one, body included', () async {
+    var token = 'old';
+    var dropped = 0;
+    final seen = <http.Request>[];
+    final client = DriveClient(
+      () async => token,
+      onUnauthorized: () async {
+        dropped++;
+        token = 'new';
+      },
+      httpClient: MockClient((req) async {
+        seen.add(req);
+        if (req.headers['Authorization'] == 'Bearer old') return http.Response('{"error":{"message":"expired"}}', 401);
+        return http.Response(jsonEncode({'id': 'f1', 'name': 'a.bin'}), 200);
+      }),
+    );
+    final f = await client.upload(name: 'a.bin', bytes: Uint8List.fromList([1, 2, 3]));
+    expect(f.id, 'f1');
+    expect(dropped, 1);
+    expect(seen.length, 2);
+    expect(seen.last.bodyBytes, seen.first.bodyBytes);
+  });
+
+  test('a second 401 is reported, not retried forever', () async {
+    final client = DriveClient(() async => 'tok',
+        onUnauthorized: () async {},
+        httpClient: MockClient((req) async => http.Response('{"error":{"message":"no"}}', 401)));
+    await expectLater(client.accountEmail(), throwsA(isA<DriveException>().having((e) => e.status, 'status', 401)));
+  });
 }

@@ -1,8 +1,11 @@
 // Family cards: how people swap public keys when there is no server.
 //
 // Each person's sharing key (X25519) lives in their own Drive as
-// FamilyVault/identity.json, with the private half encrypted under their
-// sharing passphrase (Argon2id), so it survives a lost phone.
+// FamilyVault/identity.json, with the private half encrypted under a key
+// derived from their vault's data key, so it survives a lost phone and opens
+// by itself once the vault is open (restored from a Drive backup on a new
+// phone). Older files were encrypted with a separate sharing passphrase; they
+// are moved to the vault key the next time that passphrase is entered.
 //
 // A family card is the public half plus a name and the Google email the
 // person uses. It is copied as a short text ("FV1:...") and pasted into the
@@ -12,8 +15,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:cryptography/cryptography.dart' show SecretKey;
 
 import '../services/sealed_prefs.dart';
+import '../services/storage_service.dart';
 import '../sharing/sharing_crypto.dart';
 import 'drive_vault.dart';
 
@@ -122,14 +127,29 @@ class IdentityException implements Exception {
   String toString() => message;
 }
 
+/// The identity file was made with the old separate sharing passphrase.
+class IdentityNeedsPassphrase implements Exception {
+  const IdentityNeedsPassphrase();
+  @override
+  String toString() => 'Enter your old sharing passphrase once to move your sharing key into your vault.';
+}
+
+/// Gives the key that protects the sharing key, or null while the vault is
+/// locked.
+typedef VaultKeyProvider = Future<SecretKey?> Function();
+
 /// This person's own sharing key, stored encrypted in their Drive.
 class DriveIdentity {
-  DriveIdentity(this.vault, {SharingCrypto? crypto}) : crypto = crypto ?? SharingCrypto();
+  DriveIdentity(this.vault, {SharingCrypto? crypto, VaultKeyProvider? vaultKey})
+      : crypto = crypto ?? SharingCrypto(),
+        _vaultKey = vaultKey ?? (() => StorageService.instance.vaultSubKey(keyPurpose));
 
   final DriveVault vault;
   final SharingCrypto crypto;
+  final VaultKeyProvider _vaultKey;
 
   static const fileName = 'identity.json';
+  static const keyPurpose = 'FamilyVault/drive-identity/v1';
 
   SharingIdentity? _unlocked;
   SharingIdentity? get unlocked => _unlocked;
@@ -139,9 +159,16 @@ class DriveIdentity {
     return raw == null ? null : utf8.decode(raw);
   }
 
+  Future<void> _write(SharingIdentity id) async {
+    final key = await _vaultKey();
+    if (key == null) throw const IdentityException('Open your vault first.');
+    final json = await crypto.backupIdentityWithKey(id, key);
+    await vault.writeFile(await vault.rootFolder(), fileName, Uint8List.fromList(utf8.encode(json)));
+  }
+
   Future<bool> exists() async => await _readBackup() != null;
 
-  /// Public key without the passphrase, or null before setup.
+  /// Public key without unlocking, or null before setup.
   Future<Uint8List?> publicKey() async {
     final backup = await _readBackup();
     if (backup == null) return null;
@@ -149,24 +176,53 @@ class DriveIdentity {
     return pub == null ? null : Uint8List.fromList(base64.decode(pub));
   }
 
-  /// First time: makes a key and saves it encrypted with [passphrase].
-  /// Later: unlocks the saved key. Throws [IdentityException] on a wrong or
-  /// too short passphrase.
-  Future<SharingIdentity> setUpOrUnlock(String passphrase) async {
+  /// Opens the sharing key with the open vault. Returns null if there is no
+  /// key yet. Throws [IdentityNeedsPassphrase] for a key made with the old
+  /// sharing passphrase, and [IdentityException] if the key belongs to a
+  /// different vault.
+  Future<SharingIdentity?> unlock() async {
+    if (_unlocked != null) return _unlocked;
     final backup = await _readBackup();
-    if (backup != null) {
-      try {
-        return _unlocked = await crypto.restoreIdentity(backup, passphrase);
-      } on SharingCryptoException catch (e) {
-        throw IdentityException(e.message);
-      }
+    if (backup == null) return null;
+    if (!SharingCrypto.hasVaultWrap(backup)) throw const IdentityNeedsPassphrase();
+    final key = await _vaultKey();
+    if (key == null) throw const IdentityException('Open your vault first.');
+    try {
+      return _unlocked = await crypto.restoreIdentityWithKey(backup, key);
+    } on SharingCryptoException catch (e) {
+      throw IdentityException(e.message);
     }
-    if (passphrase.length < 10) {
-      throw const IdentityException('Use a sharing passphrase of at least 10 characters.');
-    }
+  }
+
+  /// Opens the existing key, or makes a new one protected by the vault.
+  Future<SharingIdentity> unlockOrCreate() async {
+    final existing = await unlock();
+    if (existing != null) return existing;
     final id = await crypto.generateIdentity();
-    final json = await crypto.backupIdentity(id, passphrase);
-    await vault.writeFile(await vault.rootFolder(), fileName, Uint8List.fromList(utf8.encode(json)));
+    await _write(id);
+    return _unlocked = id;
+  }
+
+  /// Opens a key made with the old sharing passphrase and moves it to the
+  /// vault key, so the passphrase is never needed again.
+  Future<SharingIdentity> unlockWithOldPassphrase(String passphrase) async {
+    final backup = await _readBackup();
+    if (backup == null) throw const IdentityException('There is no sharing key yet.');
+    final SharingIdentity id;
+    try {
+      id = await crypto.restoreIdentity(backup, passphrase);
+    } on SharingCryptoException catch (e) {
+      throw IdentityException(e.message);
+    }
+    await _write(id);
+    return _unlocked = id;
+  }
+
+  /// Replaces a key that can no longer be opened (for example after starting
+  /// a new vault). Family members need the new card.
+  Future<SharingIdentity> replaceKey() async {
+    final id = await crypto.generateIdentity();
+    await _write(id);
     return _unlocked = id;
   }
 
